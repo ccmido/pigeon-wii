@@ -6,6 +6,7 @@
 
 #include "flap.h"
 #include "input.h"
+#include "pigeon.h"
 #include "render.h"
 
 typedef struct {
@@ -13,6 +14,9 @@ typedef struct {
     bool     active;
     input_t  in;
     flap_t   right, left;                /* Wii Remote, Nunchuk */
+    wings_t  wings;                      /* what the hands did this frame */
+    pigeon_t pigeon;
+    view_t   view;
     region_t region;
 } player_t;
 

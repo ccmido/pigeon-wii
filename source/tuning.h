@@ -29,6 +29,65 @@
 #define TILT_CALM_FRAMES        6       /* and after this many calm frames */
 #define TILT_SMOOTHING          0.25f
 
+/* --- the drawn wing; 1 = no smoothing --- */
+#define POSE_G_SMOOTHING        0.3f
+#define POSE_MIN_G              0.2f
+#define POSE_DOWN               45.0f   /* degrees at the end of a beat */
+#define POSE_UP                 (-30.0f)
+#define POSE_DOWN_SMOOTHING     0.3f
+#define POSE_SMOOTHING          0.15f
+#define POSE_LIMIT              80.0f
+
+/* --- flight (F-6 to F-9); metres, seconds, degrees --- */
+#define FLAP_STRENGTH_MAX       1.5f
+#define LIFT_PER_FLAP           1.0f    /* m/s per wing at strength 1 */
+#define THRUST_PER_FLAP         0.25f
+#define FLIGHT_SPEED_MAX        12.0f
+#define GLIDE_SINK              0.8f
+#define GLIDE_SPEED             7.0f
+#define GLIDE_AFTER_FRAMES      60      /* without a flap */
+#define CLIMB_DECAY             0.9f    /* part of the gap closed per second */
+#define SPEED_DECAY             0.4f
+#define DIVE_ENTER_TILT         20.0f
+#define DIVE_EXIT_TILT          12.0f
+#define DIVE_SINK               7.0f
+#define DIVE_SPEED              15.0f
+#define DIVE_RATE               2.0f
+#define DIVE_SPEED_RATE         1.0f
+#define PAIR_FRAMES             9       /* 150 ms: two flaps make a pair */
+#define PAIR_DEAD_ZONE          0.35f   /* strength difference that is ignored */
+#define TURN_PER_FLAP           18.0f
+#define TURN_EASE               4.0f
+#define BANK_DEAD_ZONE          10.0f
+#define BANK_TURN_RATE          2.0f    /* deg/s for each degree of lean */
+#define BANK_TURN_MAX           60.0f
+#define GROUND_FRICTION         3.0f
+#define POSE_RATE               6.0f
+#define BANK_PER_TURN_RATE      0.6f
+
+/* --- world (F-10) --- */
+#define WORLD_CEILING           50.0f
+#define WORLD_CEILING_FADE      5.0f
+#define WORLD_HALF_SIZE         300.0f
+#define WORLD_EDGE              20.0f   /* turns home this close to the edge */
+#define EDGE_HOME_ANGLE         45.0f
+#define EDGE_TURN_RATE          90.0f
+
+/* --- simple view of phase 3 --- */
+#define VIEW_NEAR               0.3f
+#define VIEW_FAR                900.0f
+#define VIEW_FOV                50.0f
+#define VIEW_DISTANCE           6.0f
+#define VIEW_HEIGHT             2.2f
+#define VIEW_TURN_SMOOTHING     0.08f
+#define GRID_STEP               10.0f
+#define GRID_LINE_WIDTH         12      /* in sixths of a pixel */
+#define BODY_HALF               0.35f   /* the cube that stands for the pigeon */
+#define WING_LENGTH             1.1f
+#define WING_HALF_DEPTH         0.25f
+#define SHADE_SIDE              0.75f
+#define SHADE_DARK              0.5f
+
 /* --- editing thresholds on the calibration screen (F-21) --- */
 #define EDIT_REPEAT_DELAY       24      /* frames held before it repeats */
 #define EDIT_REPEAT_EVERY       4
@@ -78,14 +137,19 @@
 #define UI_ROW_HELP2            19
 
 /* rows of the play screen */
-#define UI_ROW_PLAY_COUNT       6
+#define UI_ROW_PLAY_FLIGHT      1
+#define UI_ROW_PLAY_MODE        2
 #define UI_ROW_PLAY_STATE       9
 #define UI_ROW_PLAY_LOST        11
 
 /* colours, 0xRRGGBBAA */
-#define COL_BACKGROUND_R        0x10
-#define COL_BACKGROUND_G        0x18
-#define COL_BACKGROUND_B        0x28
+#define COL_MENU                0x101828FFu
+#define COL_SKY                 0x3C78B4FFu
+#define COL_GROUND              0x3C7A3CFFu
+#define COL_GRID                0x6FAF60FFu
+#define COL_SHADOW              0x204020FFu
+#define COL_BODY                0xC8CCD4FFu
+#define COL_WING                0x8890A0FFu
 #define COL_TEXT                0xFFFFFFFFu
 #define COL_DIM                 0x90A0B8FFu
 #define COL_GOOD                0x70E080FFu

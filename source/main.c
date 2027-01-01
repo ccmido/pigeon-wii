@@ -18,7 +18,6 @@ typedef enum { GAME_PLAY, GAME_PAUSED, GAME_CALIBRATION } game_state_t;
 typedef struct {
     game_state_t state;
     game_state_t back_to;                /* where button 1 returns */
-    uint32_t     play_frames;            /* stands in for the flight */
 } game_t;
 
 static player_t players[MAX_PLAYERS];
@@ -31,17 +30,33 @@ static bool all_ready(void)
     return true;
 }
 
-static void update_wing(flap_t *wing, bool ok, gvec_t g)
+static float update_wing(flap_t *wing, bool ok, gvec_t g)
 {
-    if (ok) flap_update(wing, g);
-    else    flap_reset(wing);
+    if (ok) return flap_update(wing, g);
+    flap_reset(wing);
+    return 0.0f;
 }
 
 static void update_player(player_t *p)
 {
     input_read(p->chan, &p->in);
-    update_wing(&p->right, p->in.remote_ok, p->in.remote_g);
-    update_wing(&p->left, p->in.nunchuk_ok, p->in.nunchuk_g);
+    p->wings.flap_right = update_wing(&p->right, p->in.remote_ok,
+                                      p->in.remote_g);
+    p->wings.flap_left = update_wing(&p->left, p->in.nunchuk_ok,
+                                     p->in.nunchuk_g);
+    p->wings.push_right = p->right.push;
+    p->wings.push_left = p->left.push;
+    p->wings.tilt_right = flap_tilt(&p->right);
+    p->wings.tilt_left = flap_tilt(&p->left);
+}
+
+/* Back to the start; however the hands are held now becomes level. */
+static void restart(player_t *p)
+{
+    pigeon_init(&p->pigeon);
+    p->view.heading = 0.0f;
+    flap_set_level(&p->right);
+    flap_set_level(&p->left);
 }
 
 static void update_game(player_t *first, bool ready)
@@ -66,22 +81,32 @@ static void update_game(player_t *first, bool ready)
 
     if (menu->down & BTN_PLUS)
         game.state = game.state == GAME_PLAY ? GAME_PAUSED : GAME_PLAY;
-    if (game.state == GAME_PLAY)
-        game.play_frames++;
-    if (menu->down & BTN_MINUS)
-        game.play_frames = 0;
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        if (!players[i].active) continue;
+        if (players[i].in.down & BTN_MINUS)
+            restart(&players[i]);
+        else if (game.state == GAME_PLAY)
+            pigeon_update(&players[i].pigeon, &players[i].wings);
+    }
 }
 
-static void draw_play(const player_t *p, bool ready)
+static void draw_play(player_t *p, bool ready)
 {
+    static const char *const MODES[] = { "GROUND", "FLAP", "GLIDE", "DIVE" };
     const region_t *r = &p->region;
     char text[UI_TEXT_SIZE];
 
-    render_text(r, UI_MARGIN, UI_MARGIN, COL_TEXT, "PIGEON-WII  PHASE 2");
-    snprintf(text, sizeof text, "FRAMES PLAYED %lu",
-             (unsigned long)game.play_frames);
-    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_COUNT * UI_LINE,
+    render_world(r, &p->view, &p->pigeon, flap_pose(&p->right),
+                 flap_pose(&p->left));
+    render_text(r, UI_MARGIN, UI_MARGIN, COL_TEXT, "PIGEON-WII  PHASE 3");
+    snprintf(text, sizeof text, "FPS %.0f", (double)render_fps());
+    render_text(r, UI_FPS_X, UI_MARGIN, COL_TEXT, text);
+    snprintf(text, sizeof text, "HEIGHT %.0f  SPEED %.0f",
+             (double)p->pigeon.y, (double)p->pigeon.speed);
+    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_FLIGHT * UI_LINE,
                 COL_TEXT, text);
+    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_MODE * UI_LINE,
+                COL_TEXT, MODES[p->pigeon.mode]);
 
     if (!ready) {
         const char *what = !p->in.remote_ok  ? "WII REMOTE NOT FOUND"
@@ -95,9 +120,9 @@ static void draw_play(const player_t *p, bool ready)
         render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_STATE * UI_LINE,
                     COL_WARN, "PAUSED");
     }
-    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_HELP * UI_LINE, COL_DIM,
-                "+ PAUSE   - RESET");
-    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_HELP2 * UI_LINE, COL_DIM,
+    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_HELP * UI_LINE, COL_TEXT,
+                "HANDS LEVEL: - START   + PAUSE");
+    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_HELP2 * UI_LINE, COL_TEXT,
                 "1 CALIBRATION   HOME EXIT");
 }
 
@@ -113,6 +138,7 @@ int main(void)
         players[i].chan = i;
         players[i].region = full;
         debug_defaults(&players[i]);
+        pigeon_init(&players[i].pigeon);
     }
     players[0].active = true;            /* one player for now */
 
@@ -126,7 +152,9 @@ int main(void)
         const bool ready = all_ready();
         update_game(&players[0], ready);
 
-        if (game.state == GAME_CALIBRATION)
+        const bool calibration = game.state == GAME_CALIBRATION;
+        render_background(calibration ? COL_MENU : COL_SKY);
+        if (calibration)
             debug_draw(&players[0]);
         else
             draw_play(&players[0], ready);

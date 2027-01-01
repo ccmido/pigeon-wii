@@ -8,5 +8,6 @@ build/
 tests/out/
 tests/test_phase1
 tests/test_flap
+tests/test_pigeon
 tests/*.exe
 tests/*.o
