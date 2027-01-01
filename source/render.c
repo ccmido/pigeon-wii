@@ -37,19 +37,11 @@ void render_text(const region_t *r, int x, int y, uint32_t rgba,
     GRRLIB_Printf(r->x + x, r->y + y, font, rgba, 1, "%s", text);
 }
 
-void render_bar(const region_t *r, int x, int y, float value, float range)
+void render_line(const region_t *r, float x0, float y0, float x1, float y1,
+                 uint32_t rgba)
 {
-    const float left = r->x + x, top = r->y + y;
-    const float travel = UI_BAR_W - UI_BAR_MARK_W;
-    float t = value / range;
-
-    if (t > 1.0f)  t = 1.0f;
-    if (t < -1.0f) t = -1.0f;
-    GRRLIB_Rectangle(left, top, UI_BAR_W, UI_BAR_H, COL_BAR_BACK, true);
-    GRRLIB_Rectangle(left + UI_BAR_W * 0.5f, top, 1.0f, UI_BAR_H,
-                     COL_BAR_ZERO, true);
-    GRRLIB_Rectangle(left + travel * 0.5f * (t + 1.0f), top, UI_BAR_MARK_W,
-                     UI_BAR_H, COL_WARN, true);
+    for (int i = 0; i < UI_LINE_THICKNESS; i++)
+        GRRLIB_Line(r->x + x0, r->y + y0 + i, r->x + x1, r->y + y1 + i, rgba);
 }
 
 void render_end_frame(void)

@@ -7,5 +7,6 @@ build/
 # PC tests
 tests/out/
 tests/test_phase1
+tests/test_flap
 tests/*.exe
 tests/*.o

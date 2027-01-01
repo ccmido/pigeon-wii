@@ -31,8 +31,23 @@ static bool all_ready(void)
     return true;
 }
 
-static void update_game(const input_t *menu, bool ready)
+static void update_wing(flap_t *wing, bool ok, gvec_t g)
 {
+    if (ok) flap_update(wing, g);
+    else    flap_reset(wing);
+}
+
+static void update_player(player_t *p)
+{
+    input_read(p->chan, &p->in);
+    update_wing(&p->right, p->in.remote_ok, p->in.remote_g);
+    update_wing(&p->left, p->in.nunchuk_ok, p->in.nunchuk_g);
+}
+
+static void update_game(player_t *first, bool ready)
+{
+    const input_t *menu = &first->in;
+
     if (menu->down & BTN_1) {
         if (game.state == GAME_CALIBRATION) {
             debug_leave();
@@ -44,7 +59,7 @@ static void update_game(const input_t *menu, bool ready)
         return;
     }
     if (game.state == GAME_CALIBRATION) {
-        debug_update(menu, render_frame());
+        debug_update(first, render_frame());
         return;
     }
     if (!ready) return;
@@ -62,7 +77,7 @@ static void draw_play(const player_t *p, bool ready)
     const region_t *r = &p->region;
     char text[UI_TEXT_SIZE];
 
-    render_text(r, UI_MARGIN, UI_MARGIN, COL_TEXT, "PIGEON-WII  PHASE 1");
+    render_text(r, UI_MARGIN, UI_MARGIN, COL_TEXT, "PIGEON-WII  PHASE 2");
     snprintf(text, sizeof text, "FRAMES PLAYED %lu",
              (unsigned long)game.play_frames);
     render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_COUNT * UI_LINE,
@@ -97,22 +112,22 @@ int main(void)
     for (int i = 0; i < MAX_PLAYERS; i++) {
         players[i].chan = i;
         players[i].region = full;
+        debug_defaults(&players[i]);
     }
     players[0].active = true;            /* one player for now */
 
     for (;;) {
         input_scan();
         for (int i = 0; i < MAX_PLAYERS; i++)
-            if (players[i].active) input_read(players[i].chan, &players[i].in);
+            if (players[i].active) update_player(&players[i]);
 
-        const input_t *menu = &players[0].in;
-        if (menu->down & BTN_HOME) break;
+        if (players[0].in.down & BTN_HOME) break;
 
         const bool ready = all_ready();
-        update_game(menu, ready);
+        update_game(&players[0], ready);
 
         if (game.state == GAME_CALIBRATION)
-            debug_draw(&players[0].region, menu);
+            debug_draw(&players[0]);
         else
             draw_play(&players[0], ready);
         render_end_frame();
