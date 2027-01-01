@@ -41,10 +41,12 @@ void render_text(const region_t *r, int x, int y, uint32_t c, const char *t)
     CHECK(y >= 0 && y + FONT_H <= r->h);
     strcat(screen, t); strcat(screen, "\n");
 }
-void render_bar(const region_t *r, int x, int y, float v, float range)
+void render_line(const region_t *r, float x0, float y0, float x1, float y1,
+                 uint32_t c)
 {
-    (void)v; (void)range;
-    CHECK(x + UI_BAR_W <= r->w && y + UI_BAR_H <= r->h);
+    (void)c;
+    CHECK(x0 >= 0 && x1 >= 0 && x0 <= r->w && x1 <= r->w);
+    CHECK(y0 >= 0 && y1 >= 0 && y0 <= r->h && y1 <= r->h);
 }
 void render_end_frame(void)
 {
@@ -104,9 +106,9 @@ void input_scan(void)
     press(315, BTN_B | BTN_Z);
     if (now == 317) CHECK(sees("BUTTONS: B Z"));
     press(320, BTN_LEFT); press(325, BTN_LEFT);             /* wraps around */
-    if (now == 330) CHECK(sees("REC: SLOW (5/6)"));
+    if (now == 330) CHECK(sees("- REC KIND         SLOW (5/6)"));
     press(335, BTN_RIGHT); press(340, BTN_RIGHT);
-    if (now == 345) CHECK(sees("REC: RIGHT (1/6)"));
+    if (now == 345) CHECK(sees("- REC KIND         RIGHT (1/6)"));
 
     press(400, BTN_A);                                      /* full recording */
     if (now == 410) CHECK(sees("GET READY 3"));
@@ -132,8 +134,19 @@ void input_scan(void)
     press(2310, BTN_1);
     if (now == 2312) CHECK(sees("CANCELLED"));
 
-    press(2400, BTN_HOME);
-    if (now > 2402) { printf("FAIL: HOME did not exit\n"); failures++; pad.held = 0; }
+    /* F-21: edit a threshold while running, then back to the defaults */
+    press(2320, BTN_DOWN);
+    press(2330, BTN_RIGHT); press(2335, BTN_RIGHT);
+    if (now == 2340) CHECK(sees("- THRESHOLD RIGHT  1.20") && sees("  THRESHOLD LEFT   1.00"));
+    if (now == 2345) pad.held |= BTN_RIGHT;                 /* held: runs up */
+    if (now == 2700) { CHECK(sees("- THRESHOLD RIGHT  8.00")); pad.held = 0; }
+    press(2710, BTN_MINUS);
+    if (now == 2715) CHECK(sees("- THRESHOLD RIGHT  1.00"));
+    press(2720, BTN_UP); press(2725, BTN_UP); press(2730, BTN_LEFT);
+    if (now == 2735) CHECK(sees("- REST             17"));
+
+    press(2800, BTN_HOME);
+    if (now > 2802) { printf("FAIL: HOME did not exit\n"); failures++; pad.held = 0; }
 }
 
 static void test_format(void)
