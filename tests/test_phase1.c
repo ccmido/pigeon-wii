@@ -45,9 +45,9 @@ void render_line(const region_t *r, float x0, float y0, float x1, float y1,
     CHECK(y0 >= 0 && y1 >= 0 && y0 <= r->h && y1 <= r->h);
 }
 void render_world(const region_t *r, const camera_t *c) { (void)r; (void)c; }
-void render_pigeon(const pigeon_t *p, const wing_pose_t *w)
+void render_pigeon(const pigeon_t *p, const actions_t *a, const wing_pose_t *w)
 {
-    (void)w;
+    (void)a; (void)w;
     drawn = *p;
 }
 void render_world_end(void) {}
@@ -113,7 +113,7 @@ void input_scan(void)
 
     /* F-20 and recording */
     press(310, BTN_1);
-    if (now == 312) CHECK(sees("CALIBRATION\n") && sees("SD OK") && sees("FPS 60") && sees("GROUND"));
+    if (now == 312) CHECK(sees("CALIBRATION\n") && sees("SD OK") && sees("FPS 60") && sees("GROUND") && sees("STICK"));
     press(315, BTN_B | BTN_Z);
     if (now == 317) CHECK(sees("BUTTONS: B Z"));
     press(320, BTN_LEFT); press(325, BTN_LEFT);             /* wraps around */

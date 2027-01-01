@@ -151,32 +151,48 @@ static void draw_box(float half_x, float half_z, float height, u32 col)
     GX_End();
 }
 
-static void draw_objects(const camera_t *c)
+static void stand_at(float x, float y, float z, float turn)
+{
+    Mtx at;
+
+    guMtxRotDeg(at, 'y', turn);
+    guMtxTransApply(at, at, x, y, z);
+    render_load_model(at);
+}
+
+static void draw_boxes(void)
 {
     int count;
     const world_object_t *o = world_objects(&count);
 
     for (; count-- > 0; o++) {
         const float half = o->width * 0.5f;
-        Mtx at;
+        if (o->kind != OBJECT_BOX) continue;
+        stand_at(o->x, 0.0f, o->z, o->turn);
+        draw_box(half, half, o->height, box_colour(o->height));
+    }
+}
 
-        if (o->kind != OBJECT_BOX &&
+static void draw_items(const camera_t *c)
+{
+    int count;
+    const item_t *o = world_items(&count);
+
+    for (; count-- > 0; o++) {
+        if (o->back_in > 0 ||
             fabsf(o->x - c->x) + fabsf(o->z - c->z) > SMALL_OBJECT_RANGE)
             continue;
-        guMtxRotDeg(at, 'y', o->turn);
-        guMtxTransApply(at, at, o->x, 0.0f, o->z);
-        render_load_model(at);
-        if (o->kind == OBJECT_BOX)
-            draw_box(half, half, o->height, box_colour(o->height));
-        else if (o->kind == OBJECT_GRAIN)
-            draw_box(half, half * 0.6f, o->height, COL_GRAIN);
-        else {
-            draw_box(half, o->height * 0.5f, o->height, COL_TWIG);
-            guMtxRotDeg(at, 'y', o->turn + 50.0f);
-            guMtxTransApply(at, at, o->x, 0.0f, o->z);
-            render_load_model(at);
-            draw_box(half * 0.4f, o->height * 0.4f, o->height * 0.8f, COL_TWIG);
+        stand_at(o->x, o->y, o->z, o->turn);
+        if (o->kind == OBJECT_GRAIN) {
+            draw_box(GRAIN_WIDTH * 0.5f, GRAIN_WIDTH * 0.3f, GRAIN_HEIGHT,
+                     COL_GRAIN);
+            continue;
         }
+        draw_box(TWIG_LENGTH * 0.5f, TWIG_THICKNESS * 0.5f, TWIG_THICKNESS,
+                 COL_TWIG);
+        stand_at(o->x, o->y, o->z, o->turn + 50.0f);
+        draw_box(TWIG_LENGTH * 0.2f, TWIG_THICKNESS * 0.4f,
+                 TWIG_THICKNESS * 0.8f, COL_TWIG);
     }
 }
 
@@ -198,7 +214,8 @@ void render_world(const region_t *r, const camera_t *c)
     guMtxIdentity(whole);
     render_load_model(whole);
     draw_ground();
-    draw_objects(c);
+    draw_boxes();
+    draw_items(c);
 }
 
 void render_world_end(void)

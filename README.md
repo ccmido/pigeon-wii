@@ -9,9 +9,9 @@ both arms to fly: Wii Remote = right wing, Nunchuk = left wing.
 
 ## الحالة
 
-**المرحلة 4: المشهد والكاميرا وشكل الحمامة.** حمامة بجناحين يتبعان يديك، وكاميرا ناعمة،
-وعالم فيه صناديق وحبوب. التصميم في [docs/design/phase-4.md](docs/design/phase-4.md)
-وورقة الاختبار في [docs/tests/phase-4.md](docs/tests/phase-4.md).
+**المرحلة 5: أفعال الأرض.** هبوط ومشي ونقر وحمل أغصان وإقلاع، وصناديق صلبة.
+التصميم في [docs/design/phase-5.md](docs/design/phase-5.md)
+وورقة الاختبار في [docs/tests/phase-5.md](docs/tests/phase-5.md).
 
 الهدف الأول نموذج أولي للطيران والتحكم، لاعب واحد، والكود مبني ليقبل حتى 4 لاعبين لاحقاً.
 القصة تأتي بعد ذلك.

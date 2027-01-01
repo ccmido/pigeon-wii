@@ -119,7 +119,8 @@ void debug_leave(void)
 }
 
 /* in the order of pigeon_mode_t */
-static const char *const MODES[] = { "GROUND", "FLAP", "GLIDE", "DIVE" };
+static const char *const MODES[] = { "GROUND", "FLAP", "GLIDE", "DIVE",
+                                     "LAND" };
 
 static void text_at(const region_t *r, int x, int row, uint32_t rgba,
                     const char *text)
@@ -155,6 +156,15 @@ static void draw_wing(const region_t *r, const flap_t *wing, int side)
     if (t < -1.0f) t = -1.0f;
     render_line(r, x, y, x + side * UI_WING_SPAN, y + t * UI_WING_RISE,
                 wing->in_stroke ? COL_WARN : COL_TEXT);
+}
+
+static void draw_stick(const region_t *r, const input_t *in)
+{
+    char text[UI_TEXT_SIZE];
+
+    snprintf(text, sizeof text, "STICK %+5.2f %+5.2f", (double)in->stick.x,
+             (double)in->stick.y);
+    text_at(r, UI_STICK_X, UI_ROW_NUNCHUK + 1, COL_TEXT, text);
 }
 
 static void draw_edit(const region_t *r, const player_t *p)
@@ -271,6 +281,7 @@ void debug_draw(const player_t *p)
               &in->nunchuk_g, &p->left);
     draw_wing(r, &p->right, 1);
     draw_wing(r, &p->left, -1);
+    draw_stick(r, &p->in);
     draw_edit(r, p);
     draw_recording(r);
     draw_buttons(r, in->held);

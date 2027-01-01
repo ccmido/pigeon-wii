@@ -1,14 +1,31 @@
 #include "input.h"
 #include "tuning.h"
 
+#include <math.h>
+
 static uint16_t count_up(uint16_t n)
 {
     return n < INPUT_READY_FRAMES ? (uint16_t)(n + 1) : n;
 }
 
+/* Nothing near the middle, then growing smoothly from 0 to 1. */
+static stick_t clean_stick(stick_t s)
+{
+    const float length = sqrtf(s.x * s.x + s.y * s.y);
+    float k = 0.0f;
+
+    if (length > STICK_DEAD_ZONE)
+        k = fminf(1.0f, (length - STICK_DEAD_ZONE) / (1.0f - STICK_DEAD_ZONE))
+            / length;
+    s.x *= k;
+    s.y *= k;
+    return s;
+}
+
 void input_update(input_t *in, const input_raw_t *raw)
 {
     static const gvec_t zero = { 0.0f, 0.0f, 0.0f };
+    static const stick_t middle = { 0.0f, 0.0f };
     const uint32_t before = in->held;
     const uint32_t held = raw->remote_ok ? raw->held : 0;
 
@@ -16,6 +33,7 @@ void input_update(input_t *in, const input_raw_t *raw)
     in->nunchuk_ok = raw->remote_ok && raw->nunchuk_ok;
     in->remote_g   = in->remote_ok ? raw->remote_g : zero;
     in->nunchuk_g  = in->nunchuk_ok ? raw->nunchuk_g : zero;
+    in->stick      = clean_stick(in->nunchuk_ok ? raw->stick : middle);
 
     in->remote_frames = in->remote_ok ? count_up(in->remote_frames) : 0;
     in->stable_frames = in->nunchuk_ok ? count_up(in->stable_frames) : 0;
@@ -28,7 +46,6 @@ void input_update(input_t *in, const input_raw_t *raw)
 
 #ifdef GEKKO /* the Wii side; the PC tests feed input_update directly */
 
-#include <math.h>
 #include <stddef.h>
 #include <wiiuse/wpad.h>
 
@@ -86,6 +103,10 @@ void input_read(int chan, input_t *in)
             if (exp.type == WPAD_EXP_NUNCHUK) {
                 raw.nunchuk_ok = true;
                 raw.nunchuk_g = to_gvec(&exp.nunchuk.gforce);
+                const float a = exp.nunchuk.js.ang / DEGREES_PER_RADIAN;
+                const float m = exp.nunchuk.js.mag;
+                raw.stick.x = finite_or_zero(m * sinf(a));
+                raw.stick.y = finite_or_zero(m * cosf(a));
                 if (held & WPAD_NUNCHUK_BUTTON_Z) raw.held |= BTN_Z;
                 if (held & WPAD_NUNCHUK_BUTTON_C) raw.held |= BTN_C;
             }

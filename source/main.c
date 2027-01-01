@@ -5,12 +5,15 @@
  * (input_t.ready), so the game always returns to the state it was in. F-2.
  */
 #include "debug.h"
+#include "ground.h"
 #include "input.h"
 #include "player.h"
 #include "record.h"
 #include "render.h"
 #include "tuning.h"
+#include "world.h"
 
+#include <math.h>
 #include <stdio.h>
 
 typedef enum { GAME_PLAY, GAME_PAUSED, GAME_CALIBRATION } game_state_t;
@@ -54,10 +57,23 @@ static void update_player(player_t *p)
 static void restart(player_t *p)
 {
     pigeon_init(&p->pigeon);
+    ground_init(&p->actions);
+    world_reset_items();
     camera_reset(&p->camera, &p->pigeon);
     render_fps_restart();
     flap_set_level(&p->right);
     flap_set_level(&p->left);
+}
+
+static void play(player_t *p)
+{
+    const orders_t orders = ground_orders(&p->actions, &p->pigeon, &p->in);
+
+    pigeon_update(&p->pigeon, &p->wings, &orders);
+    ground_update(&p->actions, &p->pigeon, &p->in, p->chan);
+    camera_update(&p->camera, &p->pigeon, &p->actions.look);
+    wing_pose_update(&p->pose, flap_pose(&p->right), flap_pose(&p->left),
+                     &p->pigeon);
 }
 
 static void update_game(player_t *first, bool ready)
@@ -86,13 +102,10 @@ static void update_game(player_t *first, bool ready)
         if (!players[i].active) continue;
         if (players[i].in.down & BTN_MINUS)
             restart(&players[i]);
-        else if (game.state == GAME_PLAY) {
-            pigeon_update(&players[i].pigeon, &players[i].wings);
-            camera_update(&players[i].camera, &players[i].pigeon);
-            wing_pose_update(&players[i].pose, flap_pose(&players[i].right),
-                             flap_pose(&players[i].left), &players[i].pigeon);
-        }
+        else if (game.state == GAME_PLAY)
+            play(&players[i]);
     }
+    if (game.state == GAME_PLAY) world_update_items();
 }
 
 static void draw_play(const player_t *p, bool ready)
@@ -103,11 +116,13 @@ static void draw_play(const player_t *p, bool ready)
     render_world(r, &p->camera);
     for (int i = 0; i < MAX_PLAYERS; i++)
         if (players[i].active)
-            render_pigeon(&players[i].pigeon, &players[i].pose);
+            render_pigeon(&players[i].pigeon, &players[i].actions,
+                          &players[i].pose);
     render_world_end();
 
-    snprintf(text, sizeof text, "HEIGHT %.0f  SPEED %.0f",
-             (double)p->pigeon.y, (double)p->pigeon.speed);
+    snprintf(text, sizeof text, "HEIGHT %.0f  SPEED %.0f  GRAINS %d",
+             (double)p->pigeon.y, fabs((double)p->pigeon.speed),
+             p->actions.grains);
     render_text(r, UI_MARGIN, UI_MARGIN, COL_TEXT, text);
 
     if (!ready) {
@@ -126,7 +141,7 @@ static void draw_play(const player_t *p, bool ready)
     if (ready && game.state == GAME_PLAY && p->pigeon.mode != PIGEON_GROUND)
         return;
     render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_TITLE * UI_LINE, COL_TEXT,
-                "PIGEON-WII  PHASE 4");
+                "PIGEON-WII  PHASE 5");
     snprintf(text, sizeof text, "FPS %.0f  LOWEST %.0f", (double)render_fps(),
              (double)render_fps_lowest());
     render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_FPS * UI_LINE, COL_TEXT,
@@ -150,8 +165,10 @@ int main(void)
         players[i].region = full;
         debug_defaults(&players[i]);
         pigeon_init(&players[i].pigeon);
+        ground_init(&players[i].actions);
         camera_reset(&players[i].camera, &players[i].pigeon);
     }
+    world_reset_items();
     players[0].active = true;            /* one player for now */
 
     for (;;) {

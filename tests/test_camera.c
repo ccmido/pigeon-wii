@@ -11,6 +11,8 @@
 #include <stdio.h>
 #include <string.h>
 
+static const stick_t middle = { 0 };
+static const orders_t orders = { 0 };
 static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; \
     printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
@@ -58,10 +60,10 @@ static watch_t watch(const char *name)
         if (++frame == 40) { flap_set_level(&right); flap_set_level(&left); }
         wings.tilt_right = frame < 40 ? 0 : flap_tilt(&right);
         wings.tilt_left = frame < 40 ? 0 : flap_tilt(&left);
-        pigeon_update(&p, &wings);
+        pigeon_update(&p, &wings, &orders);
 
         const float heading = c.heading;
-        camera_update(&c, &p);
+        camera_update(&c, &p, &middle);
         camera_eye(&c, &x, &y, &z);
         CHECK(y > 1.0f);
 
@@ -112,18 +114,75 @@ static void test_flights(void)
 static void test_reset(void)
 {
     pigeon_t p;
-    camera_t c = { 50, 30, -20, 170 };
+    camera_t c = { .x = 50, .y = 30, .z = -20, .heading = 170, .around = 90 };
     float x, y, z;
 
     pigeon_init(&p);
     camera_reset(&c, &p);
     camera_eye(&c, &x, &y, &z);
-    CHECK(x == 0 && y == VIEW_HEIGHT && z == VIEW_DISTANCE);
+    CHECK(fabsf(x) < 0.001f && fabsf(y - VIEW_HEIGHT) < 0.001f &&
+          fabsf(z - VIEW_DISTANCE) < 0.001f);
 
     c.heading = 170;                     /* the short way round */
     p.heading = -170;
-    camera_update(&c, &p);
+    camera_update(&c, &p, &middle);
     CHECK(c.heading > 170 || c.heading < -170);
+}
+
+static void test_look(void)
+{
+    const stick_t right = { 1, 0 }, up = { 0, 1 }, down = { 0, -1 };
+    pigeon_t p;
+    camera_t c;
+    float x, y, z;
+
+    pigeon_init(&p);
+    p.y = p.floor = 20;
+    camera_reset(&c, &p);
+    for (int i = 0; i < 120; i++) camera_update(&c, &p, &right);
+    camera_eye(&c, &x, &y, &z);
+    CHECK(z < -4 && fabsf(c.around - LOOK_AROUND_MAX) < 1);  /* in front */
+    float last = c.around;
+    for (int i = 0; i < 90; i++) {                           /* let go */
+        camera_update(&c, &p, &middle);
+        CHECK(c.around <= last && last - c.around < 10);     /* no jump */
+        last = c.around;
+    }
+    CHECK(c.around < 2);
+    for (int i = 0; i < 120; i++) camera_update(&c, &p, &up);
+    camera_eye(&c, &x, &y, &z);
+    CHECK(y > 25);
+    for (int i = 0; i < 240; i++) camera_update(&c, &p, &down);
+    camera_eye(&c, &x, &y, &z);
+    CHECK(y > 20 && y < 21);
+}
+
+/* Walks around every box, close to its walls: the camera stays outside. */
+static void test_camera_and_boxes(void)
+{
+    int count;
+    const world_object_t *o = world_objects(&count);
+    float closest_eye = 99;
+
+    for (int i = 0; i < count; i++) {
+        if (o[i].kind != OBJECT_BOX) continue;
+        pigeon_t p;
+        camera_t c;
+        pigeon_init(&p);
+        for (int a = 0; a < 720; a++) {
+            const float t = a * 0.5f / DEGREES_PER_RADIAN;
+            float x, y, z;
+            p.x = o[i].x + sinf(t) * (o[i].width * 0.7072f + 1);
+            p.z = o[i].z + cosf(t) * (o[i].width * 0.7072f + 1);
+            p.heading = wrap_degrees(a * 0.5f + 180 * (a / 360));
+            if (a == 0) camera_reset(&c, &p);
+            camera_update(&c, &p, &middle);
+            camera_eye(&c, &x, &y, &z);
+            CHECK(!world_inside_box(x, y, z, 0.1f));
+            closest_eye = fminf(closest_eye, hypotf(x - p.x, z - p.z));
+        }
+    }
+    CHECK(closest_eye < 5);              /* it did come closer at times */
 }
 
 static void test_objects(void)
@@ -146,13 +205,15 @@ static void test_objects(void)
     }
     printf("%d boxes, %d grains, %d twig\n", kinds[0], kinds[1], kinds[2]);
     CHECK(kinds[OBJECT_BOX] == 24 && kinds[OBJECT_GRAIN] == 30 &&
-          kinds[OBJECT_TWIG] == 1);
+          kinds[OBJECT_TWIG] == 5);
 }
 
 int main(void)
 {
     test_flights();
     test_reset();
+    test_look();
+    test_camera_and_boxes();
     test_objects();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
