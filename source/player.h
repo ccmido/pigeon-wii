@@ -4,6 +4,7 @@
 #ifndef PLAYER_H
 #define PLAYER_H
 
+#include "camera.h"
 #include "flap.h"
 #include "input.h"
 #include "pigeon.h"
@@ -16,7 +17,8 @@ typedef struct {
     flap_t   right, left;                /* Wii Remote, Nunchuk */
     wings_t  wings;                      /* what the hands did this frame */
     pigeon_t pigeon;
-    view_t   view;
+    camera_t camera;
+    wing_pose_t pose;                    /* for drawing only */
     region_t region;
 } player_t;
 

@@ -54,7 +54,8 @@ static void update_player(player_t *p)
 static void restart(player_t *p)
 {
     pigeon_init(&p->pigeon);
-    p->view.heading = 0.0f;
+    camera_reset(&p->camera, &p->pigeon);
+    render_fps_restart();
     flap_set_level(&p->right);
     flap_set_level(&p->left);
 }
@@ -85,28 +86,29 @@ static void update_game(player_t *first, bool ready)
         if (!players[i].active) continue;
         if (players[i].in.down & BTN_MINUS)
             restart(&players[i]);
-        else if (game.state == GAME_PLAY)
+        else if (game.state == GAME_PLAY) {
             pigeon_update(&players[i].pigeon, &players[i].wings);
+            camera_update(&players[i].camera, &players[i].pigeon);
+            wing_pose_update(&players[i].pose, flap_pose(&players[i].right),
+                             flap_pose(&players[i].left), &players[i].pigeon);
+        }
     }
 }
 
-static void draw_play(player_t *p, bool ready)
+static void draw_play(const player_t *p, bool ready)
 {
-    static const char *const MODES[] = { "GROUND", "FLAP", "GLIDE", "DIVE" };
     const region_t *r = &p->region;
     char text[UI_TEXT_SIZE];
 
-    render_world(r, &p->view, &p->pigeon, flap_pose(&p->right),
-                 flap_pose(&p->left));
-    render_text(r, UI_MARGIN, UI_MARGIN, COL_TEXT, "PIGEON-WII  PHASE 3");
-    snprintf(text, sizeof text, "FPS %.0f", (double)render_fps());
-    render_text(r, UI_FPS_X, UI_MARGIN, COL_TEXT, text);
+    render_world(r, &p->camera);
+    for (int i = 0; i < MAX_PLAYERS; i++)
+        if (players[i].active)
+            render_pigeon(&players[i].pigeon, &players[i].pose);
+    render_world_end();
+
     snprintf(text, sizeof text, "HEIGHT %.0f  SPEED %.0f",
              (double)p->pigeon.y, (double)p->pigeon.speed);
-    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_FLIGHT * UI_LINE,
-                COL_TEXT, text);
-    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_MODE * UI_LINE,
-                COL_TEXT, MODES[p->pigeon.mode]);
+    render_text(r, UI_MARGIN, UI_MARGIN, COL_TEXT, text);
 
     if (!ready) {
         const char *what = !p->in.remote_ok  ? "WII REMOTE NOT FOUND"
@@ -120,6 +122,15 @@ static void draw_play(player_t *p, bool ready)
         render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_STATE * UI_LINE,
                     COL_WARN, "PAUSED");
     }
+    /* Nothing but height and speed while flying. */
+    if (ready && game.state == GAME_PLAY && p->pigeon.mode != PIGEON_GROUND)
+        return;
+    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_TITLE * UI_LINE, COL_TEXT,
+                "PIGEON-WII  PHASE 4");
+    snprintf(text, sizeof text, "FPS %.0f  LOWEST %.0f", (double)render_fps(),
+             (double)render_fps_lowest());
+    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_FPS * UI_LINE, COL_TEXT,
+                text);
     render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_HELP * UI_LINE, COL_TEXT,
                 "HANDS LEVEL: - START   + PAUSE");
     render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_HELP2 * UI_LINE, COL_TEXT,
@@ -139,6 +150,7 @@ int main(void)
         players[i].region = full;
         debug_defaults(&players[i]);
         pigeon_init(&players[i].pigeon);
+        camera_reset(&players[i].camera, &players[i].pigeon);
     }
     players[0].active = true;            /* one player for now */
 

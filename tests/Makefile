@@ -4,23 +4,25 @@
 CC      := gcc
 CFLAGS  := -std=gnu99 -Wall -Wextra -g -I../source -DREC_ROOT='"out/"'
 GAME    := ../source/input.c ../source/record.c ../source/debug.c ../source/flap.c \
-           ../source/pigeon.c ../source/world.c
+           ../source/pigeon.c ../source/world.c ../source/camera.c
 HEADERS := $(wildcard ../source/*.h)
 
 .PHONY: test clean
-test: test_phase1 test_flap test_pigeon
+test: test_phase1 test_flap test_pigeon test_camera
 	@rm -rf out && mkdir out
 	./test_phase1
 	./test_flap
 	./test_pigeon
+	./test_camera
 
 test_phase1: test_phase1.c ../source/main.c $(GAME) $(HEADERS)
 	$(CC) $(CFLAGS) -Dmain=game_main -c ../source/main.c -o main_test.o
 	$(CC) $(CFLAGS) -o $@ test_phase1.c main_test.o $(GAME) -lm
 
-FLIGHT  := ../source/flap.c ../source/pigeon.c ../source/world.c
-test_flap test_pigeon: %: %.c $(FLIGHT) $(HEADERS)
+FLIGHT  := ../source/flap.c ../source/pigeon.c ../source/world.c \
+           ../source/camera.c
+test_flap test_pigeon test_camera: %: %.c $(FLIGHT) $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ $< $(FLIGHT) -lm
 
 clean:
-	rm -rf out test_phase1 test_flap test_pigeon *.exe main_test.o
+	rm -rf out test_phase1 test_flap test_pigeon test_camera *.exe main_test.o

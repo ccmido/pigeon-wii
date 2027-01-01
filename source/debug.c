@@ -118,6 +118,9 @@ void debug_leave(void)
     record_cancel();
 }
 
+/* in the order of pigeon_mode_t */
+static const char *const MODES[] = { "GROUND", "FLAP", "GLIDE", "DIVE" };
+
 static void text_at(const region_t *r, int x, int row, uint32_t rgba,
                     const char *text)
 {
@@ -260,6 +263,7 @@ void debug_draw(const player_t *p)
     text_at(r, UI_MARGIN, UI_ROW_TITLE, COL_TEXT, "CALIBRATION");
     snprintf(text, sizeof text, "FPS %.0f", (double)render_fps());
     text_at(r, UI_FPS_X, UI_ROW_TITLE, COL_TEXT, text);
+    text_at(r, UI_MODE_X, UI_ROW_TITLE, COL_TEXT, MODES[p->pigeon.mode]);
 
     draw_hand(r, UI_ROW_REMOTE, "WII REMOTE (RIGHT)", in->remote_ok,
               &in->remote_g, &p->right);

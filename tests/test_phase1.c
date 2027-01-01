@@ -44,11 +44,17 @@ void render_line(const region_t *r, float x0, float y0, float x1, float y1,
     CHECK(x0 >= 0 && x1 >= 0 && x0 <= r->w && x1 <= r->w);
     CHECK(y0 >= 0 && y1 >= 0 && y0 <= r->h && y1 <= r->h);
 }
-void render_world(const region_t *r, view_t *view, const pigeon_t *p,
-                  float wing_right, float wing_left)
+void render_world(const region_t *r, const camera_t *c) { (void)r; (void)c; }
+void render_pigeon(const pigeon_t *p, const wing_pose_t *w)
 {
-    (void)r; (void)view; (void)wing_right; (void)wing_left;
+    (void)w;
     drawn = *p;
+}
+void render_world_end(void) {}
+void wing_pose_update(wing_pose_t *w, float right, float left,
+                      const pigeon_t *p)
+{
+    (void)w; (void)right; (void)left; (void)p;
 }
 void render_background(uint32_t rgba) { (void)rgba; }
 void render_end_frame(void)
@@ -58,6 +64,8 @@ void render_end_frame(void)
 }
 uint32_t render_frame(void) { return display_frame; }
 float render_fps(void) { return 60.0f; }
+float render_fps_lowest(void) { return 60.0f; }
+void render_fps_restart(void) {}
 
 /* fake controller */
 void input_init(void) {}
@@ -93,7 +101,7 @@ void input_scan(void)
 
     /* F-22: pause, pause survives a disconnection, reset */
     press(200, BTN_PLUS);
-    if (now == 205) { CHECK(sees("PAUSED")); frozen = played(); }
+    if (now == 205) { CHECK(sees("PAUSED") && sees("LOWEST 60")); frozen = played(); }
     if (now == 210) pad.remote_ok = false;
     if (now == 211) CHECK(sees("WII REMOTE NOT FOUND"));
     if (now == 220) pad.remote_ok = true;
@@ -105,7 +113,7 @@ void input_scan(void)
 
     /* F-20 and recording */
     press(310, BTN_1);
-    if (now == 312) CHECK(sees("CALIBRATION\n") && sees("SD OK") && sees("FPS 60"));
+    if (now == 312) CHECK(sees("CALIBRATION\n") && sees("SD OK") && sees("FPS 60") && sees("GROUND"));
     press(315, BTN_B | BTN_Z);
     if (now == 317) CHECK(sees("BUTTONS: B Z"));
     press(320, BTN_LEFT); press(325, BTN_LEFT);             /* wraps around */
@@ -133,7 +141,7 @@ void input_scan(void)
 
     press(2100, BTN_A);                                     /* left with 1 */
     press(2300, BTN_1);
-    if (now == 2302) CHECK(sees("GROUND"));
+    if (now == 2302) CHECK(sees("HEIGHT") && sees("HOME EXIT"));
     press(2310, BTN_1);
     if (now == 2312) CHECK(sees("CANCELLED"));
 
