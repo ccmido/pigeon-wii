@@ -9,5 +9,6 @@ tests/out/
 tests/test_phase1
 tests/test_flap
 tests/test_pigeon
+tests/test_camera
 tests/*.exe
 tests/*.o

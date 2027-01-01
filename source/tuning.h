@@ -73,20 +73,70 @@
 #define EDGE_HOME_ANGLE         45.0f
 #define EDGE_TURN_RATE          90.0f
 
-/* --- simple view of phase 3 --- */
+#define START_CLEAR_RADIUS      15.0f   /* no boxes around the start */
+#define GRAIN_WIDTH             0.16f
+#define GRAIN_HEIGHT            0.08f
+#define TWIG_LENGTH             1.0f
+#define TWIG_THICKNESS          0.06f
+
+/* --- camera (F-17); how much of the gap is closed per second --- */
+#define CAMERA_FOLLOW           8.0f
+#define CAMERA_FOLLOW_HEIGHT    4.0f
+#define CAMERA_FOLLOW_TURN      3.0f
+#define VIEW_DISTANCE           6.0f
+#define VIEW_HEIGHT             2.2f
 #define VIEW_NEAR               0.3f
 #define VIEW_FAR                900.0f
 #define VIEW_FOV                50.0f
-#define VIEW_DISTANCE           6.0f
-#define VIEW_HEIGHT             2.2f
-#define VIEW_TURN_SMOOTHING     0.08f
+#define ASPECT_NORMAL           (4.0f / 3.0f)
+#define ASPECT_WIDE             (16.0f / 9.0f)
+
+/* --- scene (F-18) --- */
+#define FOG_START               120.0f
+#define FOG_END                 350.0f
 #define GRID_STEP               10.0f
 #define GRID_LINE_WIDTH         12      /* in sixths of a pixel */
-#define BODY_HALF               0.35f   /* the cube that stands for the pigeon */
-#define WING_LENGTH             1.1f
-#define WING_HALF_DEPTH         0.25f
-#define SHADE_SIDE              0.75f
-#define SHADE_DARK              0.5f
+#define BOX_STRIPE              5.0f    /* metres */
+#define BOX_STRIPE_SHADE        0.88f
+#define SMALL_OBJECT_RANGE      90.0f   /* grains farther away are not drawn */
+#define SUN_X                   30.0f   /* from the pigeon */
+#define SUN_Y                   100.0f
+#define SUN_Z                   60.0f
+#define SUN_REACH               1000.0f
+
+/* --- the drawn pigeon (F-19), metres; the round parts are in
+ * render_pigeon.c --- */
+#define BODY_HEIGHT             0.47f   /* middle of the body above the feet */
+#define WING_ROOT_X             0.18f
+#define WING_ROOT_Y             0.10f
+#define WING_ROOT_Z             (-0.28f)
+#define WING_INNER              0.55f
+#define WING_OUTER              0.65f
+#define WING_CHORD              0.55f   /* front to back */
+#define WING_CHORD_ELBOW        0.48f
+#define WING_CHORD_TIP          0.14f
+#define WING_TIP_SWEEP          18.0f   /* degrees */
+#define WING_BAR_START          0.62f   /* the dark bar, part of the chord */
+#define WING_BAR_END            0.76f
+#define WING_TIP_FOLLOW         0.25f
+#define WING_FOLD_DIVE          50.0f   /* degrees swept back */
+#define WING_FOLD_FOLLOW        0.10f
+#define TAIL_START              0.40f
+#define TAIL_LENGTH             0.45f
+#define TAIL_ROOT_HALF          0.10f
+#define TAIL_HALF               0.15f
+#define TAIL_FAN                0.14f
+#define BEAK_RADIUS             0.045f
+#define BEAK_LENGTH             0.16f
+#define LEG_X                   0.11f
+#define LEG_TOP                 0.19f
+#define LEG_LENGTH              0.27f
+#define LEG_RADIUS              0.025f
+#define LEG_SIDES               8
+#define FOOT_WIDTH              0.10f
+#define FOOT_LENGTH             0.20f
+#define SHADOW_RADIUS           0.45f
+#define SHADOW_SIDES            14
 
 /* --- editing thresholds on the calibration screen (F-21) --- */
 #define EDIT_REPEAT_DELAY       24      /* frames held before it repeats */
@@ -119,6 +169,7 @@
 #define UI_LINE                 20
 #define UI_TEXT_SIZE            40      /* one full line of text + 0 */
 #define UI_FPS_X                496
+#define UI_MODE_X               272
 #define UI_LINE_THICKNESS       3
 #define UI_WING_BODY            12      /* half the gap between the wings */
 #define UI_WING_SPAN            130
@@ -137,8 +188,8 @@
 #define UI_ROW_HELP2            19
 
 /* rows of the play screen */
-#define UI_ROW_PLAY_FLIGHT      1
-#define UI_ROW_PLAY_MODE        2
+#define UI_ROW_PLAY_TITLE       1       /* row 0 is height and speed */
+#define UI_ROW_PLAY_FPS         2
 #define UI_ROW_PLAY_STATE       9
 #define UI_ROW_PLAY_LOST        11
 
@@ -148,8 +199,23 @@
 #define COL_GROUND              0x3C7A3CFFu
 #define COL_GRID                0x6FAF60FFu
 #define COL_SHADOW              0x204020FFu
-#define COL_BODY                0xC8CCD4FFu
-#define COL_WING                0x8890A0FFu
+#define COL_BODY                0xA4ACBCFFu
+#define COL_NECK                0x2E8060FFu
+#define COL_HEAD                0x6C7890FFu
+#define COL_BEAK                0xF09040FFu
+#define COL_EYE                 0x201008FFu
+#define COL_WING                0xB8C0CCFFu
+#define COL_WING_TIP            0x8C94A4FFu
+#define COL_FEATHER_BAR         0x383C48FFu
+#define COL_AMBIENT             0x808488FFu
+#define COL_SUN                 0xFFFFF0FFu
+#define COL_BOX_3               0xE8D060FFu     /* by height in metres */
+#define COL_BOX_8               0xE89848FFu
+#define COL_BOX_15              0xD06058FFu
+#define COL_BOX_25              0xA070C0FFu
+#define COL_BOX_40              0xE8E8F0FFu
+#define COL_GRAIN               0xFFE060FFu
+#define COL_TWIG                0x7A4A24FFu
 #define COL_TEXT                0xFFFFFFFFu
 #define COL_DIM                 0x90A0B8FFu
 #define COL_GOOD                0x70E080FFu

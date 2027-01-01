@@ -7,24 +7,37 @@
 
 #include <stdint.h>
 
+#include "camera.h"
 #include "pigeon.h"
 
 typedef struct { int x, y, w, h; } region_t;         /* one per player */
-typedef struct { float heading; } view_t;            /* one per player */
+
+typedef struct {
+    float right, left;                   /* drawn angle, degrees */
+    float right_tip, left_tip;           /* the outer half, a little later */
+    float fold;                          /* degrees swept back, in a dive */
+    float fan;                           /* tail, 0 to 1 */
+} wing_pose_t;                           /* one per player */
 
 void     render_init(void);
 void     render_text(const region_t *r, int x, int y, uint32_t rgba,
                      const char *text);
 void     render_line(const region_t *r, float x0, float y0, float x1, float y1,
                      uint32_t rgba);
-/* Ground, pigeon and its shadow, seen from behind. Call it before any text. */
-void     render_world(const region_t *r, view_t *view, const pigeon_t *p,
-                      float wing_right, float wing_left);
+/* For each player: the world, then pigeons, then the end, then any text. */
+void     render_world(const region_t *r, const camera_t *c);
+void     render_pigeon(const pigeon_t *p, const wing_pose_t *w);
+void     render_world_end(void);
+/* right and left are the angles from flap_pose. Once per frame. */
+void     wing_pose_update(wing_pose_t *w, float right, float left,
+                          const pigeon_t *p);
 void     render_background(uint32_t rgba);            /* from the next frame */
 void     render_end_frame(void);         /* shows the frame, waits for vsync */
 uint32_t render_frame(void);             /* display frame number; jumps when
                                             a frame is missed */
 float    render_fps(void);
+float    render_fps_lowest(void);        /* since render_fps_restart */
+void     render_fps_restart(void);
 void     render_exit(void);
 
 #endif
