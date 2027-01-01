@@ -3,3 +3,9 @@ build/
 *.elf
 *.dol
 *.map
+
+# PC tests
+tests/out/
+tests/test_phase1
+tests/*.exe
+tests/*.o

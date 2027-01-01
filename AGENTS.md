@@ -13,7 +13,7 @@ Dolphin emulator. The owner, Ahmed, is the only person with real hardware.
 | Agent | File | Owns |
 |---|---|---|
 | Wii Architect | `.claude/agents/wii-architect.md` | design, module boundaries, Wii limits, reviews |
-| Input Engineer | `.claude/agents/input-engineer.md` | `input.*`, `flap.*`, recordings |
+| Input Engineer | `.claude/agents/input-engineer.md` | `input.*`, `flap.*`, `record.*`, `debug.*` |
 | Game Physics Engineer | `.claude/agents/game-physics-engineer.md` | `pigeon.*`, `world.*` |
 | Graphics Engineer | `.claude/agents/graphics-engineer.md` | `render.*`, `camera.*` |
 | QA Engineer | `.claude/agents/qa-engineer.md` | build, PC tests, manual test sheets |
@@ -68,6 +68,8 @@ if this file and the plan disagree, ask Ahmed.
 
 ```bash
 # with devkitPro installed (DEVKITPRO / DEVKITPPC set)
+make                    # the game: pigeon-wii.dol
+make -C tests           # PC tests, needs the host gcc
 make -C samples/hello3d
 
 # on Linux without devkitPro, using the official devkitPro Docker image

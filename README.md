@@ -9,8 +9,9 @@ both arms to fly: Wii Remote = right wing, Nunchuk = left wing.
 
 ## الحالة
 
-**المرحلة 0: البيئة.** لا يوجد كود للعبة بعد. يوجد مثال صغير `samples/hello3d`
-يثبت أن أدوات البناء تعمل وأن أزرار جهاز Wii والنانشك تصل إلى البرنامج.
+**المرحلة 1: الإدخال وشاشة المعايرة.** تقرأ اللعبة جهاز Wii والنانشك، وتتوقف عند الانفصال،
+وتسجّل الرفرفات الحقيقية. لا طيران بعد. التصميم في [docs/design/phase-1.md](docs/design/phase-1.md)
+وورقة الاختبار في [docs/tests/phase-1.md](docs/tests/phase-1.md).
 
 الهدف الأول نموذج أولي للطيران والتحكم، لاعب واحد، والكود مبني ليقبل حتى 4 لاعبين لاحقاً.
 القصة تأتي بعد ذلك.
@@ -27,7 +28,9 @@ both arms to fly: Wii Remote = right wing, Nunchuk = left wing.
 - البناء:
 
 ```bash
-make -C samples/hello3d                 # مع devkitPro مثبت
+make                                    # اللعبة، مع devkitPro مثبت
+make -C tests                           # اختبارات الحاسوب، مع gcc
+make -C samples/hello3d                 # مثال المرحلة 0
 tools/docker-build.sh samples/hello3d   # على Linux عبر صورة devkitPro الرسمية في Docker
 ```
 
@@ -42,7 +45,9 @@ Wii Architect وInput Engineer وGame Physics Engineer وGraphics Engineer وQA 
 ```text
 .claude/agents/     تعريفات الوكلاء الخمسة
 AGENTS.md           قواعد العمل والمراحل
-docs/               التثبيت، ولاحقاً التصميم وأوراق الاختبار
+source/             كود اللعبة
+tests/              اختبارات الحاسوب
+docs/               التثبيت والتصميم وأوراق الاختبار
 samples/hello3d/    مثال المرحلة 0
 tools/              سكربتات البناء
 ```
