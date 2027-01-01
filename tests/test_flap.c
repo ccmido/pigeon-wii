@@ -35,6 +35,9 @@ static const struct { const char *name; int right, left; bool known_miss; } FILE
     { "STRONG-04", 15, 15, 1 }, { "SLOW-03", 0, 0, 1 },
 };
 
+#define MAX_POSE_STEP 30.0f              /* degrees in one frame */
+#define MIN_BEAT      30.0f              /* degrees */
+
 static int compare(const void *a, const void *b)
 {
     const float d = *(const float *)a - *(const float *)b;
@@ -47,12 +50,37 @@ static float median(float *v, int n)
     return v[n / 2];
 }
 
+/* Follows one wing: the push must add up to the strength of the flap, and the
+ * drawn wing must make a full, smooth beat for every flap. */
+typedef struct { float pushed, last, low, high; int frames, flaps; } watch_t;
+static int lead_frames, lead_flaps;
+
+static void check_wing(const flap_t *f, float strength, watch_t *w)
+{
+    const float pose = flap_pose(f);
+    CHECK(f->push >= 0.0f);
+    CHECK(fabsf(pose - w->last) < MAX_POSE_STEP);
+    w->last = pose;
+    w->low = fminf(w->low, pose);
+    w->high = fmaxf(w->high, pose);
+    if (f->push > 0.0f) { w->pushed += f->push; w->frames++; }
+    if (strength <= 0.0f) return;
+    CHECK(fabsf(w->pushed - fminf(strength, FLAP_STRENGTH_MAX)) < 0.001f);
+    if (w->flaps++ > 0) CHECK(w->high - w->low > MIN_BEAT);
+    lead_frames += w->frames - 1;
+    lead_flaps++;
+    w->pushed = 0.0f;
+    w->frames = 0;
+    w->low = w->high = pose;
+}
+
 static void test_recording(int k)
 {
     static float sr[MAX_SAMPLES], sl[MAX_SAMPLES];
     char path[64], line[256];
     flap_t right, left;
     int nr = 0, nl = 0;
+    watch_t watch[2] = { { 0 } };
 
     snprintf(path, sizeof path, "data/%s.CSV", FILES[k].name);
     FILE *f = fopen(path, "r");
@@ -66,6 +94,8 @@ static void test_recording(int k)
         CHECK(sscanf(line, "%*d,%f,%f,%f,%f,%f,%f", &w.x, &w.y, &w.z,
                      &n.x, &n.y, &n.z) == 6);
         const float a = flap_update(&right, w), b = flap_update(&left, n);
+        check_wing(&right, a, &watch[0]);
+        check_wing(&left, b, &watch[1]);
         if (a > 0.0f) sr[nr++] = a;
         if (b > 0.0f) sl[nl++] = b;
     }
@@ -135,6 +165,9 @@ int main(void)
     test_tilt();
     test_very_slow();
     test_reset();
+    CHECK(lead_flaps > 0);
+    printf("lift starts %.1f frames before the flap ends\n",
+           (double)lead_frames / lead_flaps);
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

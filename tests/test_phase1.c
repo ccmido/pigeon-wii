@@ -23,13 +23,9 @@ static char        screen[4096], shown[4096];
 static uint32_t    display_frame = 1000;
 
 static bool sees(const char *s) { return strstr(shown, s) != NULL; }
-static long played(void)
-{
-    long n = -1;
-    const char *p = strstr(shown, "FRAMES PLAYED ");
-    if (p) sscanf(p, "FRAMES PLAYED %ld", &n);
-    return n;
-}
+/* since_flap counts every frame the pigeon lives, and nobody flaps here. */
+static pigeon_t drawn;
+static long played(void) { return drawn.since_flap; }
 
 /* fake render */
 void render_init(void) {}
@@ -48,6 +44,13 @@ void render_line(const region_t *r, float x0, float y0, float x1, float y1,
     CHECK(x0 >= 0 && x1 >= 0 && x0 <= r->w && x1 <= r->w);
     CHECK(y0 >= 0 && y1 >= 0 && y0 <= r->h && y1 <= r->h);
 }
+void render_world(const region_t *r, view_t *view, const pigeon_t *p,
+                  float wing_right, float wing_left)
+{
+    (void)r; (void)view; (void)wing_right; (void)wing_left;
+    drawn = *p;
+}
+void render_background(uint32_t rgba) { (void)rgba; }
 void render_end_frame(void)
 {
     strcpy(shown, screen); screen[0] = 0;
@@ -130,7 +133,7 @@ void input_scan(void)
 
     press(2100, BTN_A);                                     /* left with 1 */
     press(2300, BTN_1);
-    if (now == 2302) CHECK(sees("FRAMES PLAYED"));
+    if (now == 2302) CHECK(sees("GROUND"));
     press(2310, BTN_1);
     if (now == 2312) CHECK(sees("CANCELLED"));
 
