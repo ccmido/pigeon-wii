@@ -13,6 +13,7 @@
 #include <string.h>
 
 static int checks, failures;
+static const orders_t NO_ORDERS = { 0 };
 #define CHECK(c) do { checks++; if (!(c)) { failures++; \
     printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
 
@@ -58,7 +59,7 @@ static flight_t fly(const char *name, float start_y)
         wings.tilt_left = frame < 40 ? 0 : flap_tilt(&left);
 
         const float y = p.y, heading = p.heading;
-        pigeon_update(&p, &wings);
+        pigeon_update(&p, &wings, &NO_ORDERS);
         out.gained += p.y - y;
         out.turned += wrap_degrees(p.heading - heading);
         if (fabsf(out.turned) > out.drift) out.drift = fabsf(out.turned);
@@ -95,7 +96,13 @@ static void test_recordings(void)
     for (int i = 0; i < 3; i++) {
         f = fly(still[i], 40); CHECK(f.dived && f.left_dive && f.drift < 10);
     }
+    /* one wing alone never takes off (F-16) */
     f = fly("STILL-04", 0);  CHECK(!f.flew);
+    f = fly("RIGHT-03", 0);  CHECK(!f.flew && f.turned == 0);
+    f = fly("RIGHT-06", 0);  CHECK(!f.flew);
+    f = fly("LEFT-01", 0);   CHECK(!f.flew);
+    f = fly("LEFT-03", 0);   CHECK(!f.flew);
+    f = fly("SLOW-02", 0);   CHECK(f.flew);
 }
 
 static void test_glide_and_bank(void)
@@ -105,15 +112,15 @@ static void test_glide_and_bank(void)
     pigeon_t p;
 
     airborne(&p, 20);
-    for (int i = 0; i < 180; i++) pigeon_update(&p, &level);      /* F-8, 3 s */
+    for (int i = 0; i < 180; i++) pigeon_update(&p, &level, &NO_ORDERS);      /* F-8, 3 s */
     CHECK(p.mode == PIGEON_GLIDE && p.y < 20 && p.y > 16.5f);
     CHECK(fabsf(p.speed - GLIDE_SPEED) < 0.1f && fabsf(p.heading) < 0.1f);
-    for (int i = 0; i < 60; i++) pigeon_update(&p, &slight);
+    for (int i = 0; i < 60; i++) pigeon_update(&p, &slight, &NO_ORDERS);
     CHECK(fabsf(p.heading) < 0.1f);
-    for (int i = 0; i < 60; i++) pigeon_update(&p, &lean_left);
+    for (int i = 0; i < 60; i++) pigeon_update(&p, &lean_left, &NO_ORDERS);
     CHECK(p.heading > 20 && p.x < 0 && p.bank > 5);
     airborne(&p, 20);
-    for (int i = 0; i < 60; i++) pigeon_update(&p, &lean_right);
+    for (int i = 0; i < 60; i++) pigeon_update(&p, &lean_right, &NO_ORDERS);
     CHECK(p.heading < -20 && p.x > 0 && p.bank < -5);
 }
 
@@ -123,7 +130,7 @@ static void test_response(void)                                  /* N-3 */
     pigeon_t p;
     airborne(&p, 20);
     const float climb = p.climb;
-    pigeon_update(&p, &flap);
+    pigeon_update(&p, &flap, &NO_ORDERS);
     CHECK(p.climb > climb + 0.5f);
 }
 
@@ -147,7 +154,7 @@ static void test_limits(void)                                    /* F-10, N-4 */
         a.z = -cosf(a.heading / DEGREES_PER_RADIAN) * (WORLD_HALF_SIZE - 30);
         a.speed = DIVE_SPEED;
         for (int i = 0; i < 600; i++) {
-            pigeon_update(&a, &dive);
+            pigeon_update(&a, &dive, &NO_ORDERS);
             if (a.y < 5) a.y = 5;
             CHECK(fabsf(a.x) < WORLD_HALF_SIZE && fabsf(a.z) < WORLD_HALF_SIZE);
         }
@@ -155,7 +162,7 @@ static void test_limits(void)                                    /* F-10, N-4 */
 
     pigeon_init(&a);                                             /* ceiling */
     for (int i = 0; i < 60 * 60; i++) {
-        pigeon_update(&a, i % 20 ? &none : &hard);
+        pigeon_update(&a, i % 20 ? &none : &hard, &NO_ORDERS);
         if (a.y > highest) highest = a.y;
     }
     CHECK(highest > 40 && highest <= WORLD_CEILING);
@@ -169,10 +176,11 @@ static void test_limits(void)                                    /* F-10, N-4 */
         if (rand() % 600 < 400) { w.tilt_right = random_float(-180, 180);
                                   w.tilt_left = random_float(-180, 180); }
         other.push_left = other.flap_left = rand() % 30 ? 0 : 1;
-        pigeon_update(&a, &w);
-        pigeon_update(&b, &other);
-        pigeon_update(&alone, &w);
+        pigeon_update(&a, &w, &NO_ORDERS);
+        pigeon_update(&b, &other, &NO_ORDERS);
+        pigeon_update(&alone, &w, &NO_ORDERS);
         CHECK(a.y >= 0 && a.y <= WORLD_CEILING);
+        CHECK(!world_inside_box(a.x, a.y + 0.1f, a.z, 0.0f));
         CHECK(fabsf(a.x) <= WORLD_HALF_SIZE && fabsf(a.z) <= WORLD_HALF_SIZE);
         CHECK(isfinite(a.speed) && a.speed >= 0 && a.speed <= DIVE_SPEED);
     }

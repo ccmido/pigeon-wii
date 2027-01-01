@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "camera.h"
+#include "ground.h"
 #include "pigeon.h"
 
 typedef struct { int x, y, w, h; } region_t;         /* one per player */
@@ -17,6 +18,8 @@ typedef struct {
     float right_tip, left_tip;           /* the outer half, a little later */
     float fold;                          /* degrees swept back, in a dive */
     float fan;                           /* tail, 0 to 1 */
+    float tuck;                          /* wings closed on the ground, 0 to 1 */
+    int   calm_frames;
 } wing_pose_t;                           /* one per player */
 
 void     render_init(void);
@@ -26,7 +29,8 @@ void     render_line(const region_t *r, float x0, float y0, float x1, float y1,
                      uint32_t rgba);
 /* For each player: the world, then pigeons, then the end, then any text. */
 void     render_world(const region_t *r, const camera_t *c);
-void     render_pigeon(const pigeon_t *p, const wing_pose_t *w);
+void     render_pigeon(const pigeon_t *p, const actions_t *a,
+                       const wing_pose_t *w);
 void     render_world_end(void);
 /* right and left are the angles from flap_pose. Once per frame. */
 void     wing_pose_update(wing_pose_t *w, float right, float left,

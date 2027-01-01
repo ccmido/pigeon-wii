@@ -14,6 +14,14 @@ void wing_pose_update(wing_pose_t *w, float right, float left,
     const float fold = p->mode == PIGEON_DIVE ? WING_FOLD_DIVE : 0.0f;
     const float fan = p->mode == PIGEON_GLIDE ? 1.0f : 0.0f;
 
+    /* closed while it stands calmly, open at the first stroke */
+    const bool calm = p->mode == PIGEON_GROUND && !p->pushing_right &&
+                      !p->pushing_left && p->waiting == 0.0f;
+    w->calm_frames = !calm ? 0 : w->calm_frames < WING_TUCK_AFTER
+                   ? w->calm_frames + 1 : w->calm_frames;
+    const float tuck = w->calm_frames >= WING_TUCK_AFTER ? 1.0f : 0.0f;
+    w->tuck += (tuck - w->tuck) * (calm ? WING_FOLD_FOLLOW : WING_TIP_FOLLOW);
+
     w->right = right;
     w->left = left;
     w->right_tip += (right - w->right_tip) * WING_TIP_FOLLOW;
@@ -100,17 +108,31 @@ static guVector behind(guVector from, float chord)
 }
 
 /* side is +1 for the right wing. A raised hand (negative pose) lifts it. */
-static void draw_wing(float side, float pose, float tip_pose, float fold)
+static void draw_wing(float side, float pose, float tip_pose, float fold,
+                      float tuck)
 {
+    const float open = 1.0f - tuck;
     const guVector root = { side * WING_ROOT_X, WING_ROOT_Y, WING_ROOT_Z };
-    const guVector elbow = reach(root, side, WING_INNER, -pose, fold);
-    const guVector tip = reach(elbow, side, WING_OUTER, -tip_pose,
+    const guVector elbow = reach(root, side, WING_INNER * open, -pose * open, fold);
+    const guVector tip = reach(elbow, side, WING_OUTER * open,
+                               -tip_pose * open,
                                fold + WING_TIP_SWEEP);
 
     feathers(root, behind(root, WING_CHORD), elbow,
              behind(elbow, WING_CHORD_ELBOW), COL_WING);
     feathers(elbow, behind(elbow, WING_CHORD_ELBOW), tip,
              behind(tip, WING_CHORD_TIP), COL_WING_TIP);
+}
+
+/* A closed wing lies along the side of the body. */
+static void draw_closed_wing(Mtx body, float side)
+{
+    ball(body, side * 0.22f, 0.05f, 0.08f, 6.0f, 0.08f, 0.17f, 0.44f, 10,
+         COL_WING);
+    ball(body, side * 0.235f, 0.03f, 0.22f, 6.0f, 0.075f, 0.15f, 0.06f, 8,
+         COL_FEATHER_BAR);
+    ball(body, side * 0.15f, 0.06f, 0.46f, 4.0f, 0.06f, 0.06f, 0.24f, 8,
+         COL_WING_TIP);
 }
 
 static void draw_tail(float fan)
@@ -129,7 +151,7 @@ static void draw_shadow(const pigeon_t *p)
 {
     Mtx at;
 
-    guMtxTrans(at, p->x, 0.0f, p->z);
+    guMtxTrans(at, p->x, p->floor + SHADOW_LIFT, p->z);
     render_load_model(at);
     GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_FALSE);
     GX_Begin(GX_TRIANGLEFAN, GX_VTXFMT0, SHADOW_SIDES);
@@ -142,22 +164,56 @@ static void draw_shadow(const pigeon_t *p)
     GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
 }
 
-static void draw_legs(Mtx body)
+/* Each leg swings about the hip; the distance walked moves it, so the feet do
+ * not slide over the ground. */
+static void draw_legs(Mtx upright, const pigeon_t *p, const actions_t *a)
 {
+    const float phase = a->steps / STEP_LENGTH * 180.0f / DEGREES_PER_RADIAN;
+
     for (int side = -1; side <= 1; side += 2) {
-        place(body, side * LEG_X, -LEG_TOP - LEG_LENGTH * 0.5f, 0.0f, 0.0f,
-              1.0f, 1.0f, 1.0f);
+        const float swing = p->mode == PIGEON_GROUND
+                          ? side * sinf(phase) * LEG_SWING * a->stride
+                          : p->mode == PIGEON_LAND ? -LEG_SWING * 0.5f
+                                                   : LEG_BACK;
+        Mtx hip, step;
+
+        guMtxRotDeg(hip, 'x', -swing);
+        guMtxTransApply(hip, hip, side * LEG_X, -LEG_TOP, 0.0f);
+        guMtxConcat(upright, hip, step);
+        place(step, 0.0f, -LEG_LENGTH * 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
         GRRLIB_DrawCylinder(LEG_RADIUS, LEG_LENGTH, LEG_SIDES, true, COL_BEAK);
-        place(body, side * LEG_X, -LEG_TOP - LEG_LENGTH, -FOOT_LENGTH * 0.25f,
-              0.0f, FOOT_WIDTH, LEG_RADIUS, FOOT_LENGTH);
+        place(step, 0.0f, -LEG_LENGTH, -FOOT_LENGTH * 0.25f, 0.0f,
+              FOOT_WIDTH, LEG_RADIUS, FOOT_LENGTH);
         GRRLIB_DrawCube(1.0f, true, COL_BEAK);
     }
 }
 
-void render_pigeon(const pigeon_t *p, const wing_pose_t *w)
+/* The neck bends down from its root when pecking, and moves back and forth
+ * with the steps. */
+static void draw_head(Mtx body, const actions_t *a)
+{
+    const float phase = a->steps / STEP_LENGTH * 360.0f / DEGREES_PER_RADIAN;
+    const float root_y = 0.08f, root_z = -0.35f;
+    Mtx bend, neck;
+
+    guMtxRotDeg(bend, 'x', -PECK_NECK * a->peck);
+    guMtxTransApply(bend, bend, 0.0f, root_y,
+                    root_z - sinf(phase) * HEAD_BOB * a->stride);
+    guMtxConcat(body, bend, neck);
+
+    ball(neck, 0.0f, 0.11f, -0.08f, -35.0f, 0.16f, 0.25f, 0.17f, 10, COL_NECK);
+    ball(neck, 0.0f, 0.32f, -0.21f, 0.0f, 0.14f, 0.14f, 0.16f, 10, COL_HEAD);
+    for (int side = -1; side <= 1; side += 2)
+        ball(neck, side * 0.12f, 0.35f, -0.27f, 0.0f, 0.035f, 0.035f, 0.035f,
+             6, COL_EYE);
+    place(neck, 0.0f, 0.30f, -0.42f, 85.0f, 1.0f, 1.0f, 1.0f);
+    GRRLIB_DrawCone(BEAK_RADIUS, BEAK_LENGTH, LEG_SIDES, true, COL_BEAK);
+}
+
+void render_pigeon(const pigeon_t *p, const actions_t *a, const wing_pose_t *w)
 {
     const guVector sun = { p->x + SUN_X, p->y + SUN_Y, p->z + SUN_Z };
-    Mtx body, step;
+    Mtx upright, body, step;
 
     render_begin_3d(false);
     draw_shadow(p);
@@ -167,26 +223,29 @@ void render_pigeon(const pigeon_t *p, const wing_pose_t *w)
     GRRLIB_SetLightDiff(0, sun, SUN_REACH, 1.0f, COL_SUN);
 
     /* left wing down is a positive bank, nose up a positive pitch */
-    guMtxRotDeg(body, 'z', p->bank);
+    guMtxRotDeg(upright, 'z', p->bank);
     guMtxRotDeg(step, 'x', p->pitch);
-    guMtxConcat(step, body, body);
+    guMtxConcat(step, upright, upright);
     guMtxRotDeg(step, 'y', p->heading);
-    guMtxConcat(step, body, body);
-    guMtxTransApply(body, body, p->x, p->y + BODY_HEIGHT, p->z);
+    guMtxConcat(step, upright, upright);
+    guMtxTransApply(upright, upright, p->x, p->y + BODY_HEIGHT, p->z);
+    guMtxRotDeg(step, 'x', -PECK_BODY * a->peck);
+    guMtxConcat(upright, step, body);
 
     ball(body, 0.0f, 0.0f, 0.0f, 8.0f, 0.27f, 0.26f, 0.52f, 12, COL_BODY);
-    ball(body, 0.0f, 0.19f, -0.43f, -35.0f, 0.16f, 0.25f, 0.17f, 10, COL_NECK);
-    ball(body, 0.0f, 0.40f, -0.56f, 0.0f, 0.14f, 0.14f, 0.16f, 10, COL_HEAD);
-    for (int side = -1; side <= 1; side += 2)
-        ball(body, side * 0.12f, 0.43f, -0.62f, 0.0f, 0.035f, 0.035f, 0.035f,
-             6, COL_EYE);
-    place(body, 0.0f, 0.38f, -0.77f, 85.0f, 1.0f, 1.0f, 1.0f);
-    GRRLIB_DrawCone(BEAK_RADIUS, BEAK_LENGTH, LEG_SIDES, true, COL_BEAK);
+    draw_head(body, a);
+    if (w->tuck > WING_TUCKED) {
+        draw_closed_wing(body, 1.0f);
+        draw_closed_wing(body, -1.0f);
+    }
+    if (p->mode == PIGEON_GROUND || p->mode == PIGEON_LAND || a->in_feet >= 0)
+        draw_legs(upright, p, a);
 
     render_load_model(body);
     draw_tail(w->fan);
-    draw_wing(1.0f, w->right, w->right_tip, w->fold);
-    draw_wing(-1.0f, w->left, w->left_tip, w->fold);
-    if (p->mode == PIGEON_GROUND) draw_legs(body);
+    if (w->tuck <= WING_TUCKED) {
+        draw_wing(1.0f, w->right, w->right_tip, w->fold, w->tuck);
+        draw_wing(-1.0f, w->left, w->left_tip, w->fold, w->tuck);
+    }
     GRRLIB_SetLightOff();
 }

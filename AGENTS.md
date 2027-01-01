@@ -14,8 +14,8 @@ Dolphin emulator. The owner, Ahmed, is the only person with real hardware.
 |---|---|---|
 | Wii Architect | `.claude/agents/wii-architect.md` | design, module boundaries, Wii limits, reviews |
 | Input Engineer | `.claude/agents/input-engineer.md` | `input.*`, `flap.*`, `record.*`, `debug.*` |
-| Game Physics Engineer | `.claude/agents/game-physics-engineer.md` | `pigeon.*`, `world.*` |
-| Graphics Engineer | `.claude/agents/graphics-engineer.md` | `render.*`, `camera.*` |
+| Game Physics Engineer | `.claude/agents/game-physics-engineer.md` | `pigeon.*`, `world.*`, `ground.*` |
+| Graphics Engineer | `.claude/agents/graphics-engineer.md` | `render*.*`, `camera.*` |
 | QA Engineer | `.claude/agents/qa-engineer.md` | build, PC tests, manual test sheets |
 
 `tuning.h` is shared: anyone may add a constant there, and the Architect

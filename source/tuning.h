@@ -14,6 +14,8 @@
  * 1+2 is how the player connects it. */
 #define INPUT_READY_FRAMES      30
 
+#define STICK_DEAD_ZONE         0.2f
+
 /* --- flap detection, from Ahmed's recordings in tests/data --- */
 #define FLAP_SMOOTHING          0.35f   /* 1 = no smoothing */
 #define FLAP_THRESHOLD          1.0f    /* g above gravity that starts a flap */
@@ -65,6 +67,40 @@
 #define POSE_RATE               6.0f
 #define BANK_PER_TURN_RATE      0.6f
 
+/* --- landing, walking and take-off (F-11, F-16) --- */
+#define LAND_HEIGHT             2.0f    /* Z lands below this, metres */
+#define LAND_SINK_MAX           2.0f    /* m/s, slower close to the floor: */
+#define LAND_SINK_MIN           0.4f
+#define LAND_SINK_PER_METRE     1.5f
+#define LAND_RATE               6.0f
+#define LAND_BRAKE              2.5f
+#define TAKEOFF_PAIR_FRAMES     9       /* both wings begin within 150 ms */
+#define WALK_SPEED              2.0f
+#define WALK_BACK               0.5f    /* part of it, backwards */
+#define WALK_RATE               8.0f
+#define WALK_TURN               120.0f
+#define STEP_LENGTH             0.35f
+#define PIGEON_RADIUS           0.3f
+#define WALL_SLOWS              0.1f    /* part of the lost speed, per frame */
+#define LEDGE                   0.02f
+
+/* --- beak and legs (F-12, F-14, F-15) --- */
+#define PECK_FRAMES             18      /* 300 ms: longer carries */
+#define PECK_MIN_FRAMES         9       /* the head stays down, to be seen */
+#define PECK_SMOOTHING          0.35f
+#define BEAK_AHEAD              0.8f
+#define BEAK_HEIGHT             0.82f
+#define BEAK_REACH              0.6f
+#define TWIG_REACH              1.0f    /* it is long, so easier */
+#define ITEM_LEVEL              0.3f    /* same floor as the pigeon */
+#define GRAB_REACH              1.5f
+#define GRAB_HEIGHT             2.0f
+#define GRAB_AHEAD              6.0f    /* Z means grab with a twig this close */
+#define GRAB_CLEAR              0.5f
+#define FEET_ITEM_HEIGHT        (-0.05f)
+#define GRAIN_BACK_FRAMES       3600
+#define GRAVITY                 9.8f
+
 /* --- world (F-10) --- */
 #define WORLD_CEILING           50.0f
 #define WORLD_CEILING_FADE      5.0f
@@ -85,6 +121,16 @@
 #define CAMERA_FOLLOW_TURN      3.0f
 #define VIEW_DISTANCE           6.0f
 #define VIEW_HEIGHT             2.2f
+#define VIEW_LOWEST             0.3f    /* above the pigeon's feet */
+#define VIEW_CHECKS             24      /* points looked at for boxes */
+#define VIEW_BOX_MARGIN         0.2f
+#define VIEW_REACH_MIN          0.05f
+#define VIEW_CLIMB              2.0f
+#define LOOK_AROUND_MAX         150.0f  /* degrees, by the stick */
+#define LOOK_ABOVE_MAX          50.0f
+#define LOOK_BELOW_MAX          18.0f
+#define LOOK_FOLLOW             5.0f
+#define LOOK_RETURN             3.0f
 #define VIEW_NEAR               0.3f
 #define VIEW_FAR                900.0f
 #define VIEW_FOV                50.0f
@@ -120,6 +166,13 @@
 #define WING_BAR_END            0.76f
 #define WING_TIP_FOLLOW         0.25f
 #define WING_FOLD_DIVE          50.0f   /* degrees swept back */
+#define WING_TUCK_AFTER         40      /* calm frames on the ground */
+#define WING_TUCKED             0.6f    /* drawn closed above this */
+#define LEG_SWING               32.0f   /* degrees */
+#define LEG_BACK                50.0f   /* with a twig in the air */
+#define HEAD_BOB                0.06f
+#define PECK_BODY               30.0f   /* degrees forward */
+#define PECK_NECK               45.0f
 #define WING_FOLD_FOLLOW        0.10f
 #define TAIL_START              0.40f
 #define TAIL_LENGTH             0.45f
@@ -137,6 +190,7 @@
 #define FOOT_LENGTH             0.20f
 #define SHADOW_RADIUS           0.45f
 #define SHADOW_SIDES            14
+#define SHADOW_LIFT             0.01f
 
 /* --- editing thresholds on the calibration screen (F-21) --- */
 #define EDIT_REPEAT_DELAY       24      /* frames held before it repeats */
@@ -170,6 +224,7 @@
 #define UI_TEXT_SIZE            40      /* one full line of text + 0 */
 #define UI_FPS_X                496
 #define UI_MODE_X               272
+#define UI_STICK_X              330
 #define UI_LINE_THICKNESS       3
 #define UI_WING_BODY            12      /* half the gap between the wings */
 #define UI_WING_SPAN            130

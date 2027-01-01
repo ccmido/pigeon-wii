@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 typedef struct { float x, y, z; } gvec_t;            /* in g */
+typedef struct { float x, y; } stick_t;  /* -1 to 1, right and up positive */
 
 /* These values are also the "buttons" column of the recordings: do not
  * renumber them. */
@@ -26,11 +27,13 @@ enum {
 typedef struct {
     bool     remote_ok, nunchuk_ok;
     gvec_t   remote_g, nunchuk_g;
+    stick_t  stick;                      /* of the Nunchuk */
     uint32_t held;                       /* BTN_* bits */
 } input_raw_t;
 
 typedef struct {
     gvec_t   remote_g, nunchuk_g;        /* zero while disconnected */
+    stick_t  stick;                      /* zero near the middle too */
     uint32_t held, down, up;             /* BTN_* bits */
     bool     remote_ok, nunchuk_ok;      /* this frame */
     uint16_t remote_frames;              /* frames since the remote came */

@@ -31,7 +31,7 @@ INCLUDES	:=
 CFLAGS	= -g -O2 -std=gnu99 -Wall $(MACHDEP) $(INCLUDE)
 CXXFLAGS	=	$(CFLAGS)
 
-LDFLAGS	=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
+LDFLAGS	=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,--wrap=ps_guMtxConcat
 
 #---------------------------------------------------------------------------------
 # any extra libraries we wish to link with the project
