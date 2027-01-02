@@ -39,7 +39,7 @@ static bool twig_ahead(const pigeon_t *p)
         from_pigeon(p, &items[i], &ahead, &side);
         if (ahead > -GRAB_REACH && ahead < GRAB_AHEAD &&
             fabsf(side) < GRAB_REACH &&
-            fabsf(p->y - items[i].y) < GRAB_HEIGHT + 1.0f)
+            fabsf(p->y - items[i].y) < GRAB_SEE_HEIGHT)
             return true;
     }
     return false;
@@ -101,6 +101,12 @@ static void let_go(int *held)
     item->holder = -1;
     item->fall = 0.0f;
     *held = -1;
+}
+
+void ground_drop(actions_t *a)
+{
+    let_go(&a->in_beak);
+    let_go(&a->in_feet);
 }
 
 static void carry(int held, float x, float y, float z, float turn, int player)

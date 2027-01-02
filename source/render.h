@@ -10,6 +10,7 @@
 #include "camera.h"
 #include "ground.h"
 #include "pigeon.h"
+#include "words.h"
 
 typedef struct { int x, y, w, h; } region_t;         /* one per player */
 
@@ -27,6 +28,13 @@ void     render_text(const region_t *r, int x, int y, uint32_t rgba,
                      const char *text);
 void     render_line(const region_t *r, float x0, float y0, float x1, float y1,
                      uint32_t rgba);
+/* In words, like a comic. numbers fills the gaps of the message, or is NULL.
+ * The pigeon speaks at the bottom of its region; a box is placed by its middle
+ * in parts of a full screen, and grows when w is too small. */
+void     render_say(const region_t *r, const pigeon_t *who, words_t what,
+                    const int *numbers);
+void     render_box(const region_t *r, int x, int y, int w, words_t what,
+                    const int *numbers);
 /* For each player: the world, then pigeons, then the end, then any text. */
 void     render_world(const region_t *r, const camera_t *c);
 void     render_pigeon(const pigeon_t *p, const actions_t *a,

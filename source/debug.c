@@ -164,7 +164,7 @@ static void draw_stick(const region_t *r, const input_t *in)
 
     snprintf(text, sizeof text, "STICK %+5.2f %+5.2f", (double)in->stick.x,
              (double)in->stick.y);
-    text_at(r, UI_STICK_X, UI_ROW_NUNCHUK + 1, COL_TEXT, text);
+    text_at(r, UI_MARGIN, UI_ROW_NUNCHUK + 3, COL_TEXT, text);
 }
 
 static void draw_edit(const region_t *r, const player_t *p)

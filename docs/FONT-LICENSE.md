@@ -1,21 +1,12 @@
-`data/font.png` is copied from the GRRLIB 4.6.1 examples (`examples/3D_sample1/data/font.png`).
+# Fonts
 
-Copyright (c) 2009-2025 The GRRLIB Team
+`data/font.png` and `data/words.png` are pictures of text, drawn by
+`tools/make-words.ps1` with fonts installed on Windows: **Segoe UI Bold** (the
+words of the game) and **Consolas Bold** (the calibration screen). Both fonts
+belong to Microsoft. No font file is in this repository or in the game.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+To use other fonts, for example free ones before a public release:
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+    powershell -ExecutionPolicy Bypass -File tools/make-words.ps1 -Font "Name" -Latin "Name"
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+`samples/hello3d` still uses the GRRLIB font; see `samples/hello3d/FONT-LICENSE.md`.

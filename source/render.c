@@ -12,7 +12,7 @@
 
 static GRRLIB_texImg *font;
 static Mtx   view;                      /* of the camera in use */
-static float aspect;
+static float aspect, lens_aspect;       /* of the screen, of the region */
 static u64   window_start;
 static int   window_frames;
 static float fps, lowest_fps;
@@ -33,6 +33,7 @@ void render_init(void)
                                                        : ASPECT_NORMAL;
     font = GRRLIB_LoadTexture(font_png);
     GRRLIB_InitTileSet(font, FONT_W, FONT_H, FONT_FIRST_CHAR);
+    render_words_init();
     GRRLIB_2dMode();
     next_callback = VIDEO_SetPostRetraceCallback(on_retrace);
     window_start = gettime();
@@ -57,6 +58,22 @@ void render_background(uint32_t rgba)
                                (rgba >> 8) & 0xFF, rgba & 0xFF);
 }
 
+float render_squeeze(void) { return ASPECT_NORMAL / aspect; }
+
+/* Where a pigeon is on the screen, seen by the camera of the last world. */
+void render_on_screen(const region_t *r, const pigeon_t *p, float *x, float *y)
+{
+    float at[3];
+
+    for (int i = 0; i < 3; i++)
+        at[i] = view[i][0] * p->x + view[i][1] * p->y + view[i][2] * p->z
+                + view[i][3];
+    const float far = fmaxf(VIEW_NEAR, -at[2])
+                      * tanf(VIEW_FOV * 0.5f / DEGREES_PER_RADIAN);
+    *x = r->x + r->w * 0.5f * (1.0f + at[0] / (far * lens_aspect));
+    *y = r->y + r->h * 0.5f * (1.0f - at[1] / far);
+}
+
 /* Darkens a 0xRRGGBBAA colour by a factor between 0 and 1. */
 static u32 shade(u32 rgba, float k)
 {
@@ -78,7 +95,7 @@ void render_begin_3d(bool normals)
     Mtx44 lens;
 
     GRRLIB_3dMode(VIEW_NEAR, VIEW_FAR, VIEW_FOV, false, normals);
-    guPerspective(lens, VIEW_FOV, aspect, VIEW_NEAR, VIEW_FAR);
+    guPerspective(lens, VIEW_FOV, lens_aspect, VIEW_NEAR, VIEW_FAR);
     GX_LoadProjectionMtx(lens, GX_PERSPECTIVE);
     GX_SetCullMode(GX_CULL_NONE);
 }
@@ -119,9 +136,10 @@ static void draw_ground(void)
 
 static u32 box_colour(float height)
 {
-    return height < 5.0f  ? COL_BOX_3  : height < 10.0f ? COL_BOX_8
-         : height < 20.0f ? COL_BOX_15 : height < 30.0f ? COL_BOX_25
-                                                        : COL_BOX_40;
+    return height < BOX_COLOUR_8  ? COL_BOX_3
+         : height < BOX_COLOUR_15 ? COL_BOX_8
+         : height < BOX_COLOUR_25 ? COL_BOX_15
+         : height < BOX_COLOUR_40 ? COL_BOX_25 : COL_BOX_40;
 }
 
 /* A box standing on the ground, striped every BOX_STRIPE metres so that its
@@ -190,10 +208,22 @@ static void draw_items(const camera_t *c)
         }
         draw_box(TWIG_LENGTH * 0.5f, TWIG_THICKNESS * 0.5f, TWIG_THICKNESS,
                  COL_TWIG);
-        stand_at(o->x, o->y, o->z, o->turn + 50.0f);
-        draw_box(TWIG_LENGTH * 0.2f, TWIG_THICKNESS * 0.4f,
-                 TWIG_THICKNESS * 0.8f, COL_TWIG);
+        stand_at(o->x, o->y, o->z, o->turn + BRANCH_TURN);
+        draw_box(TWIG_LENGTH * BRANCH_LENGTH * 0.5f,
+                 TWIG_THICKNESS * BRANCH_THICKNESS * 0.5f,
+                 TWIG_THICKNESS * BRANCH_THICKNESS, COL_TWIG);
     }
+}
+
+/* Limits the drawing to one player's part of the screen (N-4). */
+static void use_region(const region_t *r)
+{
+    const float sx = (float)rmode->fbWidth / SCREEN_W;
+    const float sy = (float)rmode->efbHeight / SCREEN_H;
+
+    GX_SetViewport(r->x * sx, r->y * sy, r->w * sx, r->h * sy, 0.0f, 1.0f);
+    GX_SetScissor((u32)(r->x * sx), (u32)(r->y * sy), (u32)(r->w * sx),
+                  (u32)(r->h * sy));
 }
 
 void render_world(const region_t *r, const camera_t *c)
@@ -204,7 +234,8 @@ void render_world(const region_t *r, const camera_t *c)
     guVector look = { c->x, c->y + BODY_HEIGHT, c->z };
     Mtx whole;
 
-    (void)r;                             /* split screen comes later (N-4) */
+    use_region(r);
+    lens_aspect = aspect * ((float)r->w / SCREEN_W) / ((float)r->h / SCREEN_H);
     camera_eye(c, &eye.x, &eye.y, &eye.z);
     guLookAt(view, &eye, &up, &look);
     GRRLIB_Camera3dSettings(eye.x, eye.y, eye.z, up.x, up.y, up.z,
@@ -221,8 +252,10 @@ void render_world(const region_t *r, const camera_t *c)
 void render_world_end(void)
 {
     const GXColor none = { 0, 0, 0, 0 };
+    const region_t whole = { 0, 0, SCREEN_W, SCREEN_H };
 
     GX_SetFog(GX_FOG_NONE, 0.0f, 1.0f, VIEW_NEAR, VIEW_FAR, none);
+    use_region(&whole);
     GRRLIB_2dMode();
 }
 
@@ -253,6 +286,7 @@ void render_fps_restart(void)
 void render_exit(void)
 {
     VIDEO_SetPostRetraceCallback(next_callback);
+    render_words_exit();
     GRRLIB_FreeTexture(font);
     GRRLIB_Exit();
 }

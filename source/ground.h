@@ -27,6 +27,7 @@ typedef struct {
 } actions_t;                             /* one per player */
 
 void     ground_init(actions_t *a);
+void     ground_drop(actions_t *a);       /* whatever it carries */
 /* Each frame: the orders first, then pigeon_update, then ground_update. */
 orders_t ground_orders(actions_t *a, const pigeon_t *p, const input_t *in);
 void     ground_update(actions_t *a, const pigeon_t *p, const input_t *in,

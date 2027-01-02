@@ -8,8 +8,16 @@
 #include "flap.h"
 #include "ground.h"
 #include "input.h"
+#include "lesson.h"
 #include "pigeon.h"
 #include "render.h"
+
+typedef struct {
+    bool stroke_right, stroke_left;      /* in the frame before */
+    bool in_air;
+    int  grains;
+    int  quiet_frames;                   /* standing still */
+} heard_t;                               /* what the sounds follow */
 
 typedef struct {
     int      chan;
@@ -21,6 +29,8 @@ typedef struct {
     actions_t actions;
     camera_t camera;
     wing_pose_t pose;                    /* for drawing only */
+    lesson_t lesson;
+    heard_t  heard;
     region_t region;
 } player_t;
 
