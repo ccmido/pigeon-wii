@@ -6,6 +6,7 @@
 #include "input.h"
 #include "record.h"
 #include "render.h"
+#include "sound.h"
 #include "tuning.h"
 
 #include <stdio.h>
@@ -37,6 +38,32 @@ void render_text(const region_t *r, int x, int y, uint32_t c, const char *t)
     CHECK(y >= 0 && y + FONT_H <= r->h);
     strcat(screen, t); strcat(screen, "\n");
 }
+static const char *const NAMES[] = {
+#define NAME(n) "<" #n ">",
+    WORDS_LIST(NAME)
+};
+static void says(words_t what, const int *numbers)
+{
+    CHECK(what >= 0 && what < WORDS_COUNT);
+    strcat(screen, NAMES[what]);
+    for (int i = 0; i < WORDS_MESSAGES[what].numbers; i++) {
+        CHECK(numbers != NULL && numbers[i] >= 0 && numbers[i] < 1000);
+        sprintf(screen + strlen(screen), " %d", numbers[i]);
+    }
+    strcat(screen, "\n");
+}
+void render_say(const region_t *r, const pigeon_t *who, words_t what,
+                const int *numbers)
+{
+    (void)r; (void)who;
+    says(what, numbers);
+}
+void render_box(const region_t *r, int x, int y, int w, words_t what,
+                const int *numbers)
+{
+    CHECK(x - w / 2 >= 0 && x + w / 2 <= r->w && y > 0 && y < r->h);
+    says(what, numbers);
+}
 void render_line(const region_t *r, float x0, float y0, float x1, float y1,
                  uint32_t c)
 {
@@ -67,6 +94,23 @@ float render_fps(void) { return 60.0f; }
 float render_fps_lowest(void) { return 60.0f; }
 void render_fps_restart(void) {}
 
+/* fake sound */
+static bool  sound_on = true;
+static int   played_sounds[SOUND_COUNT];
+static float wind;
+void sound_init(void) {}
+void sound_exit(void) {}
+void sound_play(sound_t s, float v) { CHECK(v > 0 && v <= 1); played_sounds[s]++; }
+void sound_flap(int player, bool right, float strength, bool begins)
+{
+    (void)right; (void)begins;
+    CHECK(player == 0 && strength >= 0 && strength <= FLAP_STRENGTH_MAX);
+    played_sounds[SOUND_FLAP]++;
+}
+void sound_wind(float v) { CHECK(v >= 0); wind = v; }
+void sound_toggle(void) { sound_on = !sound_on; }
+bool sound_is_on(void) { return sound_on; }
+
 /* fake controller */
 void input_init(void) {}
 void input_read(int chan, input_t *in) { CHECK(chan == 0); input_update(in, &pad); }
@@ -84,15 +128,15 @@ void input_scan(void)
     /* connecting with 1+2 must not open the calibration screen */
     if (now == 5) { pad.remote_ok = true; pad.held = BTN_1 | BTN_2; }
     if (now == 15) pad.held = 0;
-    if (now == 4) CHECK(sees("WII REMOTE NOT FOUND") && played() == 0);
-    if (now == 10) CHECK(sees("NUNCHUK NOT FOUND") && !sees("CALIBRATION\n"));
+    if (now == 4) CHECK(sees("<NO_REMOTE>") && played() == 0);
+    if (now == 10) CHECK(sees("<NO_NUNCHUK>") && !sees("CALIBRATION\n"));
     if (now == 20) pad.nunchuk_ok = true;
-    if (now == 40) CHECK(sees("RECONNECTING") && played() == 0);
-    if (now == 60) CHECK(played() > 0 && !sees("GAME STOPPED"));
+    if (now == 40) CHECK(sees("<WAIT>") && played() == 0);
+    if (now == 60) CHECK(played() > 0 && !sees("<WAIT>") && sees("<HELP>"));
 
     /* F-2: losing the Nunchuk stops the game at once, then it resumes */
     if (now == 100) { frozen = played(); pad.nunchuk_ok = false; }
-    if (now == 101) CHECK(sees("NUNCHUK NOT FOUND") && played() == frozen);
+    if (now == 101) CHECK(sees("<NO_NUNCHUK>") && played() == frozen);
     if (now == 150) { CHECK(played() == frozen); pad.nunchuk_ok = true; }
     /* the screen now shows the frame before: 29 good frames, then 30 */
     if (now == 150 + INPUT_READY_FRAMES - 1) CHECK(played() == frozen);
@@ -101,13 +145,13 @@ void input_scan(void)
 
     /* F-22: pause, pause survives a disconnection, reset */
     press(200, BTN_PLUS);
-    if (now == 205) { CHECK(sees("PAUSED") && sees("LOWEST 60")); frozen = played(); }
+    if (now == 205) { CHECK(sees("<PAUSED>") && sees("LOWEST 60")); frozen = played(); }
     if (now == 210) pad.remote_ok = false;
-    if (now == 211) CHECK(sees("WII REMOTE NOT FOUND"));
+    if (now == 211) CHECK(sees("<NO_REMOTE>"));
     if (now == 220) pad.remote_ok = true;
-    if (now == 270) CHECK(sees("PAUSED") && played() == frozen);
+    if (now == 270) CHECK(sees("<PAUSED>") && played() == frozen);
     press(280, BTN_PLUS);
-    if (now == 290) CHECK(!sees("PAUSED") && played() > frozen);
+    if (now == 290) CHECK(!sees("<PAUSED>") && played() > frozen);
     press(300, BTN_MINUS);
     if (now == 303) CHECK(played() < 5);
 
@@ -141,7 +185,7 @@ void input_scan(void)
 
     press(2100, BTN_A);                                     /* left with 1 */
     press(2300, BTN_1);
-    if (now == 2302) CHECK(sees("HEIGHT") && sees("HOME EXIT"));
+    if (now == 2302) CHECK(sees("<HEIGHT> 0") && sees("<HELP>"));
     press(2310, BTN_1);
     if (now == 2312) CHECK(sees("CANCELLED"));
 
@@ -156,8 +200,22 @@ void input_scan(void)
     press(2720, BTN_UP); press(2725, BTN_UP); press(2730, BTN_LEFT);
     if (now == 2735) CHECK(sees("- REST             17"));
 
-    press(2800, BTN_HOME);
-    if (now > 2802) { printf("FAIL: HOME did not exit\n"); failures++; pad.held = 0; }
+    /* phase 6: the sound button, the coo and the lesson */
+    press(2800, BTN_1);
+    if (now == 2803) CHECK(sees("<HELP>") && sound_on);
+    press(2805, BTN_A);
+    if (now == 2808) CHECK(sees("<HELP_MUTE>") && !sound_on);
+    press(2810, BTN_B);
+    if (now == 2815) CHECK(played_sounds[SOUND_PECK] == 1 && wind == 0);
+    if (now == 2820) memset(played_sounds, 0, sizeof played_sounds);
+    if (now == 3900) CHECK(played_sounds[SOUND_COO] == 2);
+    press(3900, BTN_2);
+    if (now == 3903) CHECK(sees("<LEVEL>"));
+    press(3910, BTN_2);
+    if (now == 3913) CHECK(!sees("<LEVEL>"));
+
+    press(4000, BTN_HOME);
+    if (now > 4002) { printf("FAIL: HOME did not exit\n"); failures++; pad.held = 0; }
 }
 
 static void test_format(void)

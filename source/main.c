@@ -10,11 +10,13 @@
 #include "player.h"
 #include "record.h"
 #include "render.h"
+#include "sound.h"
 #include "tuning.h"
 #include "world.h"
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 typedef enum { GAME_PLAY, GAME_PAUSED, GAME_CALIBRATION } game_state_t;
 
@@ -56,13 +58,54 @@ static void update_player(player_t *p)
 /* Back to the start; however the hands are held now becomes level. */
 static void restart(player_t *p)
 {
+    int playing = 0;
+
+    for (int i = 0; i < MAX_PLAYERS; i++)
+        if (players[i].active) playing++;
+    ground_drop(&p->actions);
+    if (playing == 1) world_reset_items();   /* not under another player */
     pigeon_init(&p->pigeon);
     ground_init(&p->actions);
-    world_reset_items();
+    memset(&p->heard, 0, sizeof p->heard);
     camera_reset(&p->camera, &p->pigeon);
     render_fps_restart();
     flap_set_level(&p->right);
     flap_set_level(&p->left);
+}
+
+static void hear_wing(const player_t *p, const flap_t *wing, bool right,
+                      bool *stroke)
+{
+    if (wing->in_stroke) sound_flap(p->chan, right, wing->pushed, !*stroke);
+    *stroke = wing->in_stroke;
+}
+
+/* Turns what happened in this frame into sounds. Returns the wind. */
+static float hear(player_t *p)
+{
+    const pigeon_t *bird = &p->pigeon;
+    const actions_t *a = &p->actions;
+    heard_t *h = &p->heard;
+    const bool in_air = bird->mode != PIGEON_GROUND;
+    const float rush = in_air ? fabsf(bird->speed) / DIVE_SPEED : 0.0f;
+
+    hear_wing(p, &p->right, true, &h->stroke_right);
+    hear_wing(p, &p->left, false, &h->stroke_left);
+
+    if (h->in_air && !in_air) sound_play(SOUND_LAND, VOLUME_LAND);
+    h->in_air = in_air;
+    if (a->b_frames == 1 && a->b_on_ground) sound_play(SOUND_PECK, VOLUME_PECK);
+    if (a->grains > h->grains) sound_play(SOUND_EAT, VOLUME_EAT);
+    h->grains = a->grains;
+
+    if (in_air || fabsf(bird->speed) > COO_SPEED || h->stroke_right ||
+        h->stroke_left || a->b_frames > 0)
+        h->quiet_frames = 0;
+    else if (++h->quiet_frames == COO_AFTER_FRAMES) {
+        sound_play(SOUND_COO, VOLUME_COO);
+        h->quiet_frames = COO_AFTER_FRAMES - COO_EVERY_FRAMES;
+    }
+    return VOLUME_WIND * rush * rush;
 }
 
 static void play(player_t *p)
@@ -74,11 +117,25 @@ static void play(player_t *p)
     camera_update(&p->camera, &p->pigeon, &p->actions.look);
     wing_pose_update(&p->pose, flap_pose(&p->right), flap_pose(&p->left),
                      &p->pigeon);
+    lesson_update(&p->lesson, &p->pigeon, &p->actions, &p->right, &p->left);
+}
+
+static void toggle_lesson(player_t *p)
+{
+    if (lesson_running(&p->lesson)) {
+        lesson_stop(&p->lesson, &p->right, &p->left);
+    } else {
+        restart(p);
+        lesson_start(&p->lesson);
+    }
 }
 
 static void update_game(player_t *first, bool ready)
 {
     const input_t *menu = &first->in;
+    float wind = 0.0f;
+
+    sound_wind(0.0f);                    /* unless somebody flies below */
 
     if (menu->down & BTN_1) {
         if (game.state == GAME_CALIBRATION) {
@@ -98,19 +155,39 @@ static void update_game(player_t *first, bool ready)
 
     if (menu->down & BTN_PLUS)
         game.state = game.state == GAME_PLAY ? GAME_PAUSED : GAME_PLAY;
+    if (menu->down & BTN_A) sound_toggle();
     for (int i = 0; i < MAX_PLAYERS; i++) {
         if (!players[i].active) continue;
         if (players[i].in.down & BTN_MINUS)
             restart(&players[i]);
-        else if (game.state == GAME_PLAY)
+        else if (game.state == GAME_PLAY) {
+            if (players[i].in.down & BTN_2) toggle_lesson(&players[i]);
             play(&players[i]);
+            wind = fmaxf(wind, hear(&players[i]));
+        }
     }
     if (game.state == GAME_PLAY) world_update_items();
+    sound_wind(wind);
+}
+
+/* What the pigeon says in its bubble. WORDS_COUNT: nothing. */
+static words_t says(const player_t *p, bool ready, int numbers[WORDS_NUMBERS])
+{
+    if (!ready)
+        return !p->in.remote_ok  ? WORDS_NO_REMOTE
+             : !p->in.nunchuk_ok ? WORDS_NO_NUNCHUK : WORDS_WAIT;
+    if (game.state == GAME_PAUSED) return WORDS_PAUSED;
+    return lesson_words(&p->lesson, numbers);
 }
 
 static void draw_play(const player_t *p, bool ready)
 {
     const region_t *r = &p->region;
+    const int height = (int)lroundf(fmaxf(p->pigeon.y, 0.0f));
+    const int speed = (int)lroundf(fabsf(p->pigeon.speed));
+    const bool flying = ready && game.state == GAME_PLAY &&
+                        p->pigeon.mode != PIGEON_GROUND;
+    int numbers[WORDS_NUMBERS] = { 0 };
     char text[UI_TEXT_SIZE];
 
     render_world(r, &p->camera);
@@ -120,36 +197,24 @@ static void draw_play(const player_t *p, bool ready)
                           &players[i].pose);
     render_world_end();
 
-    snprintf(text, sizeof text, "HEIGHT %.0f  SPEED %.0f  GRAINS %d",
-             (double)p->pigeon.y, fabs((double)p->pigeon.speed),
-             p->actions.grains);
-    render_text(r, UI_MARGIN, UI_MARGIN, COL_TEXT, text);
+    /* from right to left */
+    render_box(r, SCREEN_W / 2 + UI_TOP_STEP, UI_TOP_Y, UI_TOP_W, WORDS_HEIGHT,
+               &height);
+    render_box(r, SCREEN_W / 2, UI_TOP_Y, UI_TOP_W, WORDS_SPEED, &speed);
+    render_box(r, SCREEN_W / 2 - UI_TOP_STEP, UI_TOP_Y, UI_TOP_W, WORDS_GRAINS,
+               &p->actions.grains);
 
-    if (!ready) {
-        const char *what = !p->in.remote_ok  ? "WII REMOTE NOT FOUND"
-                         : !p->in.nunchuk_ok ? "NUNCHUK NOT FOUND"
-                                             : "RECONNECTING";
-        render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_STATE * UI_LINE,
-                    COL_WARN, "GAME STOPPED");
-        render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_LOST * UI_LINE,
-                    COL_BAD, what);
-    } else if (game.state == GAME_PAUSED) {
-        render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_STATE * UI_LINE,
-                    COL_WARN, "PAUSED");
-    }
-    /* Nothing but height and speed while flying. */
-    if (ready && game.state == GAME_PLAY && p->pigeon.mode != PIGEON_GROUND)
-        return;
-    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_TITLE * UI_LINE, COL_TEXT,
-                "PIGEON-WII  PHASE 5");
-    snprintf(text, sizeof text, "FPS %.0f  LOWEST %.0f", (double)render_fps(),
-             (double)render_fps_lowest());
+    const words_t bubble = says(p, ready, numbers);
+    if (bubble != WORDS_COUNT) render_say(r, &p->pigeon, bubble, numbers);
+    else if (!flying)
+        render_box(r, SCREEN_W / 2, UI_HELP_Y, 0,
+                   sound_is_on() ? WORDS_HELP : WORDS_HELP_MUTE, NULL);
+
+    if (flying) return;
+    snprintf(text, sizeof text, "PHASE 6  FPS %.0f  LOWEST %.0f",
+             (double)render_fps(), (double)render_fps_lowest());
     render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_PLAY_FPS * UI_LINE, COL_TEXT,
                 text);
-    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_HELP * UI_LINE, COL_TEXT,
-                "HANDS LEVEL: - START   + PAUSE");
-    render_text(r, UI_MARGIN, UI_MARGIN + UI_ROW_HELP2 * UI_LINE, COL_TEXT,
-                "1 CALIBRATION   HOME EXIT");
 }
 
 int main(void)
@@ -157,6 +222,7 @@ int main(void)
     const region_t full = { 0, 0, SCREEN_W, SCREEN_H };
 
     render_init();
+    sound_init();
     input_init();
     record_init();
 
@@ -190,6 +256,7 @@ int main(void)
         render_end_frame();
     }
 
+    sound_exit();
     render_exit();
     return 0;
 }

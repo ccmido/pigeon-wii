@@ -9,9 +9,10 @@ both arms to fly: Wii Remote = right wing, Nunchuk = left wing.
 
 ## الحالة
 
-**المرحلة 5: أفعال الأرض.** هبوط ومشي ونقر وحمل أغصان وإقلاع، وصناديق صلبة.
-التصميم في [docs/design/phase-5.md](docs/design/phase-5.md)
-وورقة الاختبار في [docs/tests/phase-5.md](docs/tests/phase-5.md).
+**المرحلة 6: التجربة والضبط.** درس قصير للاعب الجديد يتعلم قوته، وأصوات مولّدة في الكود.
+التصميم في [docs/design/phase-6.md](docs/design/phase-6.md)
+وورقة الاختبار في [docs/tests/phase-6.md](docs/tests/phase-6.md)،
+والتشغيل على Wii في [docs/run-on-wii.md](docs/run-on-wii.md).
 
 الهدف الأول نموذج أولي للطيران والتحكم، لاعب واحد، والكود مبني ليقبل حتى 4 لاعبين لاحقاً.
 القصة تأتي بعد ذلك.

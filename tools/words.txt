@@ -1,0 +1,23 @@
+# What the game says. NAME = line | line      % is a number, filled in by the game.
+# After a change:  powershell -ExecutionPolicy Bypass -File tools/make-words.ps1
+#
+# --- the pigeon, in its bubble: the lesson ---
+LEVEL      = أبقِ يديك مستويتين | ولا تحرّكهما
+FLAP       = رفرف بذراعيك معاً! | اليمنى %، واليسرى %
+FLY        = هيا نصعد! رفرف | حتى ارتفاع %
+GLIDE      = رائع! والآن ثبّت يديك | لننزلق في الهواء
+LAND       = لنهبط! اضغط الزر الكبير | في اليد اليسرى
+PECK       = أنا جائعة! امشِ بالعصا | وانقر الحبّ بالزر B | أكلتُ % من %
+DONE       = أحسنت! تعلّمت الطيران | الوقت بالثواني: %
+# --- the pigeon: the game is stopped ---
+PAUSED     = استراحة! | اضغط + لنكمل | 1 المعايرة     HOME خروج
+NO_REMOTE  = أين جهاز اليد اليمنى؟ | شغّله لنكمل
+NO_NUNCHUK = أين جهاز اليد اليسرى؟ | صِله لنكمل
+WAIT       = لحظة واحدة... | ثبّت يديك
+# --- boxes at the top ---
+HEIGHT     = الارتفاع %
+SPEED      = السرعة %
+GRAINS     = الحبوب %
+# --- the box at the bottom, standing on the ground ---
+HELP       = 2 تعلّم الطيران     A إسكات الصوت | - من البداية     + استراحة | 1 المعايرة     HOME خروج
+HELP_MUTE  = 2 تعلّم الطيران     A تشغيل الصوت | - من البداية     + استراحة | 1 المعايرة     HOME خروج

@@ -190,7 +190,7 @@ void pigeon_update(pigeon_t *p, const wings_t *w, const orders_t *o)
         above < LAND_HEIGHT) {
         p->mode = PIGEON_LAND;
         p->landing = 0;
-    } else if (p->mode == PIGEON_LAND && above > LAND_HEIGHT * 1.5f) {
+    } else if (p->mode == PIGEON_LAND && above > LAND_GIVE_UP) {
         p->mode = PIGEON_GLIDE;          /* slid past the edge of a box */
         p->since_flap = GLIDE_AFTER_FRAMES;
     }

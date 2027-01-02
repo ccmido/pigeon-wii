@@ -19,7 +19,8 @@ Dolphin emulator. The owner, Ahmed, is the only person with real hardware.
 | QA Engineer | `.claude/agents/qa-engineer.md` | build, PC tests, manual test sheets |
 
 `tuning.h` is shared: anyone may add a constant there, and the Architect
-reviews it. `main.c` and `player.h` belong to the Architect.
+reviews it. `main.c`, `player.h`, `lesson.*`, `sound.*` and
+`synth.*` belong to the Architect.
 
 ## How a phase runs
 

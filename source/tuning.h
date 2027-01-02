@@ -69,6 +69,7 @@
 
 /* --- landing, walking and take-off (F-11, F-16) --- */
 #define LAND_HEIGHT             2.0f    /* Z lands below this, metres */
+#define LAND_GIVE_UP            3.0f    /* slid off a box: glides again */
 #define LAND_SINK_MAX           2.0f    /* m/s, slower close to the floor: */
 #define LAND_SINK_MIN           0.4f
 #define LAND_SINK_PER_METRE     1.5f
@@ -95,6 +96,7 @@
 #define ITEM_LEVEL              0.3f    /* same floor as the pigeon */
 #define GRAB_REACH              1.5f
 #define GRAB_HEIGHT             2.0f
+#define GRAB_SEE_HEIGHT         3.0f    /* and no farther above it */
 #define GRAB_AHEAD              6.0f    /* Z means grab with a twig this close */
 #define GRAB_CLEAR              0.5f
 #define FEET_ITEM_HEIGHT        (-0.05f)
@@ -114,6 +116,9 @@
 #define GRAIN_HEIGHT            0.08f
 #define TWIG_LENGTH             1.0f
 #define TWIG_THICKNESS          0.06f
+#define BRANCH_TURN             50.0f   /* the small branch of a twig */
+#define BRANCH_LENGTH           0.4f    /* parts of the twig */
+#define BRANCH_THICKNESS        0.8f
 
 /* --- camera (F-17); how much of the gap is closed per second --- */
 #define CAMERA_FOLLOW           8.0f
@@ -144,6 +149,10 @@
 #define GRID_LINE_WIDTH         12      /* in sixths of a pixel */
 #define BOX_STRIPE              5.0f    /* metres */
 #define BOX_STRIPE_SHADE        0.88f
+#define BOX_COLOUR_8            5.0f    /* from this height, metres */
+#define BOX_COLOUR_15           10.0f
+#define BOX_COLOUR_25           20.0f
+#define BOX_COLOUR_40           30.0f
 #define SMALL_OBJECT_RANGE      90.0f   /* grains farther away are not drawn */
 #define SUN_X                   30.0f   /* from the pigeon */
 #define SUN_Y                   100.0f
@@ -204,6 +213,38 @@
 #define EDIT_REST_MIN           3
 #define EDIT_REST_MAX           60
 
+/* --- the lesson, and learning a player's strength --- */
+#define LEARN_FLAPS             5       /* for each hand */
+#define LEARN_THRESHOLD         0.5f    /* g, while learning */
+#define LEARN_FIRMNESS          1.2f    /* people flap harder than usual here */
+#define LEARN_THRESHOLD_MIN     0.5f
+#define LEARN_THRESHOLD_MAX     1.2f
+#define LESSON_CALM_FRAMES      60
+#define LESSON_HEIGHT           10.0f
+#define LESSON_GLIDE_FRAMES     180
+#define LESSON_GRAINS           5
+#define LESSON_DONE_FRAMES      480     /* WELL DONE stays this long */
+
+/* --- sound --- */
+#define SOUND_RATE              32000   /* samples per second */
+#define SOUND_WIND_MS           3000    /* then it repeats */
+#define SOUND_FLAP_MS           230
+#define SOUND_PECK_MS           60
+#define SOUND_EAT_MS            260
+#define SOUND_COO_MS            1300
+#define SOUND_LAND_MS           160
+#define VOLUME_FLAP_MIN         0.25f
+#define VOLUME_FLAP_MAX         0.9f
+#define VOLUME_FAR_SIDE         0.35f   /* in the other speaker */
+#define VOLUME_WIND             0.6f    /* at the speed of a dive */
+#define VOLUME_PECK             0.5f
+#define VOLUME_EAT              0.5f
+#define VOLUME_COO              0.45f
+#define VOLUME_LAND             0.6f
+#define COO_AFTER_FRAMES        240     /* standing quietly */
+#define COO_EVERY_FRAMES        600
+#define COO_SPEED               0.1f
+
 /* --- recording --- */
 #define REC_COUNTDOWN_FRAMES    (3 * FRAMES_PER_SECOND)
 #define REC_MAX_FRAMES          (15 * FRAMES_PER_SECOND)
@@ -224,7 +265,6 @@
 #define UI_TEXT_SIZE            40      /* one full line of text + 0 */
 #define UI_FPS_X                496
 #define UI_MODE_X               272
-#define UI_STICK_X              330
 #define UI_LINE_THICKNESS       3
 #define UI_WING_BODY            12      /* half the gap between the wings */
 #define UI_WING_SPAN            130
@@ -242,11 +282,30 @@
 #define UI_ROW_HELP             18
 #define UI_ROW_HELP2            19
 
-/* rows of the play screen */
-#define UI_ROW_PLAY_TITLE       1       /* row 0 is height and speed */
-#define UI_ROW_PLAY_FPS         2
-#define UI_ROW_PLAY_STATE       9
-#define UI_ROW_PLAY_LOST        11
+/* the play screen: boxes, by their middle */
+#define UI_ROW_PLAY_FPS         3
+#define UI_TOP_Y                52      /* height, speed, grains */
+#define UI_TOP_W                184
+#define UI_TOP_STEP             196
+#define UI_HELP_Y               388
+
+/* words, in pixels of a full 4:3 screen */
+#define WORDS_PITCH             36      /* from line to line */
+#define WORDS_GAP               9       /* around a number */
+#define BOX_PAD_X               14
+#define BOX_PAD_Y               3
+#define BOX_LINE                3
+#define BUBBLE_PAD_X            26
+#define BUBBLE_PAD_Y            12
+#define BUBBLE_ROUND            30
+#define BUBBLE_LINE             4
+#define BUBBLE_TAIL_HALF        17      /* of its width at the bubble */
+#define BUBBLE_TAIL_LINE        6
+#define BUBBLE_TAIL_INSIDE      0.22f   /* how far the white stays from the tip */
+#define BUBBLE_TAIL_ASIDE       34      /* it leans, like in a comic */
+#define BUBBLE_TAIL_BELOW       46      /* the tip, under the pigeon */
+#define BUBBLE_TAIL_SHORTEST    18
+#define BUBBLE_TAIL_LONGEST     70
 
 /* colours, 0xRRGGBBAA */
 #define COL_MENU                0x101828FFu
@@ -271,6 +330,9 @@
 #define COL_BOX_40              0xE8E8F0FFu
 #define COL_GRAIN               0xFFE060FFu
 #define COL_TWIG                0x7A4A24FFu
+#define COL_INK                 0x181820FFu
+#define COL_PAPER               0xFFFFFFFFu
+#define COL_BOX                 0xFFF2B8FFu
 #define COL_TEXT                0xFFFFFFFFu
 #define COL_DIM                 0x90A0B8FFu
 #define COL_GOOD                0x70E080FFu

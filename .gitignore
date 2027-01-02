@@ -11,5 +11,7 @@ tests/test_flap
 tests/test_pigeon
 tests/test_camera
 tests/test_ground
+tests/test_lesson
+tests/test_sound
 tests/*.exe
 tests/*.o
